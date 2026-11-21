@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>QuickBooks | Valley Toner Supply</title>
+  <link rel="icon" href="/valley-toner-supply-portal/static/favicon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Sora:wght@500;600;700;800&display=swap">
+  <link rel="stylesheet" href="/valley-toner-supply-portal/static/portal.css">
+  
+</head>
+
+
+<body >
+  <header class="top">
+    <div class="wrap">
+      <a class="brand" href="/valley-toner-supply-portal/admin/orders/" aria-label="Valley Toner Supply portal home">
+        <img src="/valley-toner-supply-portal/static/logo-white.png" alt="Valley Toner Supply" width="276" height="73">
+        <span class="brand-tag">Admin</span>
+      </a>
+      
+      <nav class="nav" aria-label="Main">
+        
+          <a href="/valley-toner-supply-portal/admin/orders/" >Orders</a>
+          <a href="/valley-toner-supply-portal/admin/customers/" >Customers</a>
+          <a href="/valley-toner-supply-portal/admin/qbo/" aria-current="page">QuickBooks</a>
+        
+      </nav>
+      <div class="top-right">
+        <div class="who">
+          <strong>Valley Toner Admin</strong>
+          <span>Valley Toner Supply</span>
+        </div>
+        <span class="avatar" aria-hidden="true">VT</span>
+        
+        <form method="post" action="/logout" data-demo-action="/logout">
+          <button class="icon-btn" type="submit" title="Sign out" aria-label="Sign out"><svg class="icon " width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg></button>
+        </form>
+      </div>
+      
+    </div>
+    <div class="cmyk" aria-hidden="true"></div>
+  </header>
+
+  
+  <main class="wrap">
+    
+    
+<section class="page-head">
+  <div>
+    <p class="eyebrow">Admin &middot; Sandbox</p>
+    <h1>QuickBooks</h1>
+    <p class="lead">The portal imports customers, products and invoices from QuickBooks, checks for changes every 10 minutes, and records each paid order as a Sales Receipt.</p>
+  </div>
+  <div class="actions">
+    
+      <form method="post" action="/admin/qbo/sync" data-demo-action="/admin/qbo/sync"><button class="btn btn-light" type="submit"><svg class="icon " width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg> Sync now</button></form>
+      <form method="post" action="/admin/qbo/import" data-demo-action="/admin/qbo/import"><button class="btn btn-dark" type="submit">Run full import</button></form>
+    
+  </div>
+</section>
+
+
+
+
+
+<div class="stat-row">
+  <div class="stat"><span>Customers</span><strong>214</strong></div>
+  <div class="stat"><span>Products</span><strong>386</strong></div>
+  <div class="stat"><span>Imported transactions</span><strong>4,127</strong></div>
+</div>
+
+<div class="detail-grid">
+  <div class="panel">
+    <div class="panel-head"><h2>Orders waiting on QuickBooks</h2></div>
+    
+    <div class="table-wrap"><table class="data">
+      <thead><tr><th>Order</th><th>Customer</th><th>Status</th><th>Error</th></tr></thead>
+      <tbody>
+      
+        <tr><td><a class="row-link" href="/valley-toner-supply-portal/admin/orders/5/">W10005</a></td><td>Valley Oak Law Group</td>
+          <td><span class="pill pill-yellow"><svg class="icon " width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg> Queued (retry 1)</span>
+</td><td class="error-text"></td></tr>
+      
+        <tr><td><a class="row-link" href="/valley-toner-supply-portal/admin/orders/3/">W10003</a></td><td>Kings River Ag Supply</td>
+          <td><span class="pill pill-red"><svg class="icon " width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg> Failed</span>
+</td><td class="error-text">QuickBooks returned 6000: Business Validation Error: Deposit account is inactive.</td></tr>
+      
+      </tbody>
+    </table></div>
+    
+  </div>
+  <div class="panel">
+    <div class="panel-head"><h2>Connection</h2></div>
+    <div class="panel-body">
+      <dl class="kv">
+        <div><dt>Status</dt><dd><span class="pill pill-green">Connected</span></dd></div>
+        <div><dt>Company ID</dt><dd>9341453212345678</dd></div>
+        <div><dt>Last sync</dt><dd>Nov 21, 2026</dd></div>
+        <div><dt>Authorization renews by</dt><dd>Feb 25, 2027</dd></div>
+      </dl>
+      
+      <form method="post" action="/admin/qbo/disconnect" data-demo-action="/admin/qbo/disconnect" style="margin-top:20px">
+        <button class="btn btn-danger btn-sm" type="submit">Disconnect</button>
+      </form>
+      
+    </div>
+  </div>
+</div>
+
+  </main>
+  
+
+  <footer class="foot">
+    <div class="wrap">
+      <span>&copy; Valley Toner Supply &middot; Remanufactured toner &amp; ink for Central Valley businesses</span>
+      <span>Need help with an order? <a href="mailto:valleytoner@gmail.com">valleytoner@gmail.com</a></span>
+    </div>
+  </footer>
+
+  
+  <script src="/valley-toner-supply-portal/static/portal.js" defer></script>
+
+<div id="demo-bar" style="position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:50;
+  display:flex;gap:8px;align-items:center;background:#111827;color:#fff;padding:8px 10px 8px 14px;border-radius:999px;
+  box-shadow:0 8px 24px rgba(0,0,0,.25);font:600 13px/1 Manrope,system-ui,sans-serif">
+  <span style="opacity:.75">Demo mode &middot; mock data</span>
+  <a href="/valley-toner-supply-portal/supplies/" style="color:#fff;background:#0ea5e9;padding:7px 12px;border-radius:999px;text-decoration:none">Customer view</a>
+  <a href="/valley-toner-supply-portal/admin/orders/" style="color:#fff;background:#db2777;padding:7px 12px;border-radius:999px;text-decoration:none">Admin view</a>
+  <a href="/valley-toner-supply-portal/login/" style="color:#fff;opacity:.7;padding:7px 6px;text-decoration:none" title="Sign out">Sign out</a>
+</div>
+<script>
+(() => {
+  // Static demo: there is no server, so forms are simulated here.
+  const BASE = "/valley-toner-supply-portal";
+  const go = (p) => { location.href = BASE + p; };
+  const flash = (text) => {
+    document.querySelectorAll(".demo-flash").forEach((n) => n.remove());
+    const main = document.querySelector("main");
+    const div = document.createElement("div");
+    div.className = "alert alert-ok demo-flash";
+    div.setAttribute("role", "status");
+    div.textContent = text;
+    main.prepend(div);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+  document.addEventListener("submit", (e) => {
+    const f = e.target;
+    const action = f.dataset.demoAction || "";
+    const method = (f.getAttribute("method") || "get").toLowerCase();
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (method === "get") {  // search boxes: filter rows on this page
+      const q = (f.querySelector("input[type=search]")?.value || "").toLowerCase().trim();
+      document.querySelectorAll("table.data tbody tr").forEach((tr) => {
+        tr.hidden = q && !tr.textContent.toLowerCase().includes(q);
+      });
+      return;
+    }
+    if (action === "/login") {
+      const email = (f.querySelector("[name=email]")?.value || "").toLowerCase();
+      return go(email.startsWith("admin") ? "/admin/orders/" : "/supplies/");
+    }
+    if (action === "/logout") return go("/login/");
+    if (action === "/checkout") {
+      Object.keys(localStorage).filter((k) => k.startsWith("vts-cart-")).forEach((k) => localStorage.removeItem(k));
+      return go("/demo-checkout/");
+    }
+    flash("Demo mode: in the live portal this action is saved. Nothing was changed here.");
+  }, true);
+})();
+</script></body>
+</html>

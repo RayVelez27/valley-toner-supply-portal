@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Customers | Valley Toner Supply</title>
+  <link rel="icon" href="/valley-toner-supply-portal/static/favicon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Sora:wght@500;600;700;800&display=swap">
+  <link rel="stylesheet" href="/valley-toner-supply-portal/static/portal.css">
+  
+</head>
+
+
+<body >
+  <header class="top">
+    <div class="wrap">
+      <a class="brand" href="/valley-toner-supply-portal/admin/orders/" aria-label="Valley Toner Supply portal home">
+        <img src="/valley-toner-supply-portal/static/logo-white.png" alt="Valley Toner Supply" width="276" height="73">
+        <span class="brand-tag">Admin</span>
+      </a>
+      
+      <nav class="nav" aria-label="Main">
+        
+          <a href="/valley-toner-supply-portal/admin/orders/" >Orders</a>
+          <a href="/valley-toner-supply-portal/admin/customers/" aria-current="page">Customers</a>
+          <a href="/valley-toner-supply-portal/admin/qbo/" >QuickBooks</a>
+        
+      </nav>
+      <div class="top-right">
+        <div class="who">
+          <strong>Valley Toner Admin</strong>
+          <span>Valley Toner Supply</span>
+        </div>
+        <span class="avatar" aria-hidden="true">VT</span>
+        
+        <form method="post" action="/logout" data-demo-action="/logout">
+          <button class="icon-btn" type="submit" title="Sign out" aria-label="Sign out"><svg class="icon " width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg></button>
+        </form>
+      </div>
+      
+    </div>
+    <div class="cmyk" aria-hidden="true"></div>
+  </header>
+
+  
+  <main class="wrap">
+    
+    
+<section class="page-head">
+  <div>
+    <p class="eyebrow">Admin</p>
+    <h1>Customers</h1>
+    <p class="lead">Customers come from QuickBooks. Give a business portal access by adding a login, then review their prices.</p>
+  </div>
+</section>
+
+<div class="toolbar">
+  <nav class="chips" aria-label="Filter customers">
+    <a class="chip" href="/valley-toner-supply-portal/admin/customers/show-portal/" aria-current="true">With portal access</a>
+    <a class="chip" href="/valley-toner-supply-portal/admin/customers/show-all/" >All customers</a>
+  </nav>
+  <form class="search" method="get">
+    <svg class="icon " width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+    <span class="sr-only">Search customers</span>
+    <input type="search" name="q" value="" placeholder="Search company name">
+  </form>
+</div>
+
+
+<div class="panel"><div class="table-wrap">
+  <table class="data">
+    <thead><tr><th>Company</th><th>Billing email</th><th class="num">Logins</th><th class="num">Custom prices</th><th>Last portal order</th><th></th></tr></thead>
+    <tbody>
+    
+      <tr>
+        <td><a class="row-link" href="/valley-toner-supply-portal/admin/customers/3/">Kings River Ag Supply</a></td>
+        <td class="muted">ap@kingsriverag.com</td>
+        <td class="num">1</td>
+        <td class="num">1</td>
+        <td class="muted">Nov 18, 2026</td>
+        <td class="num"><a class="btn btn-light btn-sm" href="/valley-toner-supply-portal/admin/customers/3/prices/">Prices</a></td>
+      </tr>
+    
+      <tr>
+        <td><a class="row-link" href="/valley-toner-supply-portal/admin/customers/1/">Sierra Family Dental</a></td>
+        <td class="muted">office@sierrafamilydental.com</td>
+        <td class="num">2</td>
+        <td class="num">6</td>
+        <td class="muted">Nov 20, 2026</td>
+        <td class="num"><a class="btn btn-light btn-sm" href="/valley-toner-supply-portal/admin/customers/1/prices/">Prices</a></td>
+      </tr>
+    
+      <tr>
+        <td><a class="row-link" href="/valley-toner-supply-portal/admin/customers/5/">Tulare Veterinary Clinic</a></td>
+        <td class="muted">frontdesk@tularevet.com</td>
+        <td class="num">0</td>
+        <td class="num">0</td>
+        <td class="muted">-</td>
+        <td class="num"><a class="btn btn-light btn-sm" href="/valley-toner-supply-portal/admin/customers/5/prices/">Prices</a></td>
+      </tr>
+    
+      <tr>
+        <td><a class="row-link" href="/valley-toner-supply-portal/admin/customers/2/">Valley Oak Law Group</a></td>
+        <td class="muted">admin@valleyoaklaw.com</td>
+        <td class="num">1</td>
+        <td class="num">2</td>
+        <td class="muted">Nov 21, 2026</td>
+        <td class="num"><a class="btn btn-light btn-sm" href="/valley-toner-supply-portal/admin/customers/2/prices/">Prices</a></td>
+      </tr>
+    
+    </tbody>
+  </table>
+</div></div>
+
+
+  </main>
+  
+
+  <footer class="foot">
+    <div class="wrap">
+      <span>&copy; Valley Toner Supply &middot; Remanufactured toner &amp; ink for Central Valley businesses</span>
+      <span>Need help with an order? <a href="mailto:valleytoner@gmail.com">valleytoner@gmail.com</a></span>
+    </div>
+  </footer>
+
+  
+  <script src="/valley-toner-supply-portal/static/portal.js" defer></script>
+
+<div id="demo-bar" style="position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:50;
+  display:flex;gap:8px;align-items:center;background:#111827;color:#fff;padding:8px 10px 8px 14px;border-radius:999px;
+  box-shadow:0 8px 24px rgba(0,0,0,.25);font:600 13px/1 Manrope,system-ui,sans-serif">
+  <span style="opacity:.75">Demo mode &middot; mock data</span>
+  <a href="/valley-toner-supply-portal/supplies/" style="color:#fff;background:#0ea5e9;padding:7px 12px;border-radius:999px;text-decoration:none">Customer view</a>
+  <a href="/valley-toner-supply-portal/admin/orders/" style="color:#fff;background:#db2777;padding:7px 12px;border-radius:999px;text-decoration:none">Admin view</a>
+  <a href="/valley-toner-supply-portal/login/" style="color:#fff;opacity:.7;padding:7px 6px;text-decoration:none" title="Sign out">Sign out</a>
+</div>
+<script>
+(() => {
+  // Static demo: there is no server, so forms are simulated here.
+  const BASE = "/valley-toner-supply-portal";
+  const go = (p) => { location.href = BASE + p; };
+  const flash = (text) => {
+    document.querySelectorAll(".demo-flash").forEach((n) => n.remove());
+    const main = document.querySelector("main");
+    const div = document.createElement("div");
+    div.className = "alert alert-ok demo-flash";
+    div.setAttribute("role", "status");
+    div.textContent = text;
+    main.prepend(div);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+  document.addEventListener("submit", (e) => {
+    const f = e.target;
+    const action = f.dataset.demoAction || "";
+    const method = (f.getAttribute("method") || "get").toLowerCase();
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (method === "get") {  // search boxes: filter rows on this page
+      const q = (f.querySelector("input[type=search]")?.value || "").toLowerCase().trim();
+      document.querySelectorAll("table.data tbody tr").forEach((tr) => {
+        tr.hidden = q && !tr.textContent.toLowerCase().includes(q);
+      });
+      return;
+    }
+    if (action === "/login") {
+      const email = (f.querySelector("[name=email]")?.value || "").toLowerCase();
+      return go(email.startsWith("admin") ? "/admin/orders/" : "/supplies/");
+    }
+    if (action === "/logout") return go("/login/");
+    if (action === "/checkout") {
+      Object.keys(localStorage).filter((k) => k.startsWith("vts-cart-")).forEach((k) => localStorage.removeItem(k));
+      return go("/demo-checkout/");
+    }
+    flash("Demo mode: in the live portal this action is saved. Nothing was changed here.");
+  }, true);
+})();
+</script></body>
+</html>
