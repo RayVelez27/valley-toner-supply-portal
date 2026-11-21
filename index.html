@@ -5,11 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
   <title>Sign in | Valley Toner Supply</title>
-  <link rel="icon" href="/valley-toner-supply-portal/static/favicon.png">
+  <link rel="icon" href="./static/favicon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Sora:wght@500;600;700;800&display=swap">
-  <link rel="stylesheet" href="/valley-toner-supply-portal/static/portal.css">
+  <link rel="stylesheet" href="./static/portal.css">
   
 </head>
 
@@ -17,8 +17,8 @@
 <body >
   <header class="top">
     <div class="wrap">
-      <a class="brand" href="/valley-toner-supply-portal/supplies/" aria-label="Valley Toner Supply portal home">
-        <img src="/valley-toner-supply-portal/static/logo-white.png" alt="Valley Toner Supply" width="276" height="73">
+      <a class="brand" href="./supplies/" aria-label="Valley Toner Supply portal home">
+        <img src="./static/logo-white.png" alt="Valley Toner Supply" width="276" height="73">
         <span class="brand-tag">Business Portal</span>
       </a>
       
@@ -60,15 +60,15 @@
   display:flex;gap:8px;align-items:center;background:#111827;color:#fff;padding:8px 10px 8px 14px;border-radius:999px;
   box-shadow:0 8px 24px rgba(0,0,0,.25);font:600 13px/1 Manrope,system-ui,sans-serif">
   <span style="opacity:.75">Demo mode &middot; mock data</span>
-  <a href="/valley-toner-supply-portal/supplies/" style="color:#fff;background:#0ea5e9;padding:7px 12px;border-radius:999px;text-decoration:none">Customer view</a>
-  <a href="/valley-toner-supply-portal/admin/orders/" style="color:#fff;background:#db2777;padding:7px 12px;border-radius:999px;text-decoration:none">Admin view</a>
-  <a href="/valley-toner-supply-portal/login/" style="color:#fff;opacity:.7;padding:7px 6px;text-decoration:none" title="Sign out">Sign out</a>
+  <a href="./supplies/" style="color:#fff;background:#0ea5e9;padding:7px 12px;border-radius:999px;text-decoration:none">Customer view</a>
+  <a href="./admin/orders/" style="color:#fff;background:#db2777;padding:7px 12px;border-radius:999px;text-decoration:none">Admin view</a>
+  <a href="./login/" style="color:#fff;opacity:.7;padding:7px 6px;text-decoration:none" title="Sign out">Sign out</a>
 </div>
 <script>
 (() => {
   // Static demo: there is no server, so forms are simulated here.
-  const BASE = "/valley-toner-supply-portal";
-  const go = (p) => { location.href = BASE + p; };
+  const BASE = "./";
+  const go = (p) => { location.href = BASE + p.replace(/^\//, ""); };
   const flash = (text) => {
     document.querySelectorAll(".demo-flash").forEach((n) => n.remove());
     const main = document.querySelector("main");

@@ -5,11 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
   <title>Prices: Clovis Unified Print Shop | Valley Toner Supply</title>
-  <link rel="icon" href="/valley-toner-supply-portal/static/favicon.png">
+  <link rel="icon" href="../../../../static/favicon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Sora:wght@500;600;700;800&display=swap">
-  <link rel="stylesheet" href="/valley-toner-supply-portal/static/portal.css">
+  <link rel="stylesheet" href="../../../../static/portal.css">
   
 </head>
 
@@ -17,16 +17,16 @@
 <body >
   <header class="top">
     <div class="wrap">
-      <a class="brand" href="/valley-toner-supply-portal/admin/orders/" aria-label="Valley Toner Supply portal home">
-        <img src="/valley-toner-supply-portal/static/logo-white.png" alt="Valley Toner Supply" width="276" height="73">
+      <a class="brand" href="../../../../admin/orders/" aria-label="Valley Toner Supply portal home">
+        <img src="../../../../static/logo-white.png" alt="Valley Toner Supply" width="276" height="73">
         <span class="brand-tag">Admin</span>
       </a>
       
       <nav class="nav" aria-label="Main">
         
-          <a href="/valley-toner-supply-portal/admin/orders/" >Orders</a>
-          <a href="/valley-toner-supply-portal/admin/customers/" aria-current="page">Customers</a>
-          <a href="/valley-toner-supply-portal/admin/qbo/" >QuickBooks</a>
+          <a href="../../../../admin/orders/" >Orders</a>
+          <a href="../../../../admin/customers/" aria-current="page">Customers</a>
+          <a href="../../../../admin/qbo/" >QuickBooks</a>
         
       </nav>
       <div class="top-right">
@@ -49,7 +49,7 @@
   <main class="wrap">
     
     
-<a class="back" href="/valley-toner-supply-portal/admin/customers/4/"><svg class="icon " width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg> Clovis Unified Print Shop</a>
+<a class="back" href="../../../../admin/customers/4/"><svg class="icon " width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg> Clovis Unified Print Shop</a>
 <section class="page-head" style="margin-top:16px">
   <div>
     <p class="eyebrow">Account pricing</p>
@@ -63,8 +63,8 @@
 
 <div class="toolbar">
   <nav class="chips" aria-label="Which products">
-    <a class="chip" href="/valley-toner-supply-portal/admin/customers/4/prices/" aria-current="true">Bought or priced</a>
-    <a class="chip" href="/valley-toner-supply-portal/admin/customers/4/prices/show-all/" >All products</a>
+    <a class="chip" href="../../../../admin/customers/4/prices/" aria-current="true">Bought or priced</a>
+    <a class="chip" href="../../../../admin/customers/4/prices/show-all/" >All products</a>
   </nav>
   <label class="search">
     <svg class="icon " width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
@@ -121,21 +121,21 @@
   </footer>
 
   
-  <script src="/valley-toner-supply-portal/static/portal.js" defer></script>
+  <script src="../../../../static/portal.js" defer></script>
 
 <div id="demo-bar" style="position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:50;
   display:flex;gap:8px;align-items:center;background:#111827;color:#fff;padding:8px 10px 8px 14px;border-radius:999px;
   box-shadow:0 8px 24px rgba(0,0,0,.25);font:600 13px/1 Manrope,system-ui,sans-serif">
   <span style="opacity:.75">Demo mode &middot; mock data</span>
-  <a href="/valley-toner-supply-portal/supplies/" style="color:#fff;background:#0ea5e9;padding:7px 12px;border-radius:999px;text-decoration:none">Customer view</a>
-  <a href="/valley-toner-supply-portal/admin/orders/" style="color:#fff;background:#db2777;padding:7px 12px;border-radius:999px;text-decoration:none">Admin view</a>
-  <a href="/valley-toner-supply-portal/login/" style="color:#fff;opacity:.7;padding:7px 6px;text-decoration:none" title="Sign out">Sign out</a>
+  <a href="../../../../supplies/" style="color:#fff;background:#0ea5e9;padding:7px 12px;border-radius:999px;text-decoration:none">Customer view</a>
+  <a href="../../../../admin/orders/" style="color:#fff;background:#db2777;padding:7px 12px;border-radius:999px;text-decoration:none">Admin view</a>
+  <a href="../../../../login/" style="color:#fff;opacity:.7;padding:7px 6px;text-decoration:none" title="Sign out">Sign out</a>
 </div>
 <script>
 (() => {
   // Static demo: there is no server, so forms are simulated here.
-  const BASE = "/valley-toner-supply-portal";
-  const go = (p) => { location.href = BASE + p; };
+  const BASE = "../../../../";
+  const go = (p) => { location.href = BASE + p.replace(/^\//, ""); };
   const flash = (text) => {
     document.querySelectorAll(".demo-flash").forEach((n) => n.remove());
     const main = document.querySelector("main");
