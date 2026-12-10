@@ -3,3 +3,5 @@ dist/
 .netlify/
 .astro/
 .env
+.neon
+.env.local

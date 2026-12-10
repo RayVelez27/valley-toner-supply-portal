@@ -1,14 +1,19 @@
-/** Settings from environment variables. Netlify sets them in production; locally they come from .env. */
+/**
+ * Settings from environment variables. Netlify sets them in production; locally they come from
+ * .env.local (written by `neon init` / `neon env pull`) and .env. Neither file overrides a variable
+ * already set, so .env.local wins over .env and the real environment wins over both.
+ */
 
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 
-const envFile = resolve(process.cwd(), ".env");
-if (existsSync(envFile)) {
+for (const name of [".env.local", ".env"]) {
+  const envFile = resolve(process.cwd(), name);
+  if (!existsSync(envFile)) continue;
   try {
     process.loadEnvFile(envFile);
   } catch {
-    // A malformed .env shouldn't stop the app; missing settings are reported where they're used.
+    // A malformed env file shouldn't stop the app; missing settings are reported where they're used.
   }
 }
 

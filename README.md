@@ -51,6 +51,7 @@ You need Node 22+ and a Postgres database (a free Neon project, Supabase, or Doc
 npm install
 copy .env.example .env        # macOS/Linux: cp .env.example .env   (then set DATABASE_URL)
 
+neon env pull                 # optional with Neon: writes DATABASE_URL to .env.local (read before .env)
 npm run seed-demo             # runs migrations, adds a sample customer + history, prints a sign-in link
 npm run create-admin -- you@example.com "Your Name"
 npm run dev                   # http://localhost:4321
