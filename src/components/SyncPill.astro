@@ -1,0 +1,13 @@
+---
+import Icon from "./Icon.astro";
+
+interface Props {
+  status: string;
+  attempts?: number;
+}
+const { status, attempts = 0 } = Astro.props;
+---
+{status === "synced" ? <span class="pill pill-green"><Icon name="check" size={12} /> Synced</span>
+  : status === "failed" ? <span class="pill pill-red"><Icon name="alert" size={12} /> Failed</span>
+  : status === "pending" || status === "syncing" ? <span class="pill pill-yellow"><Icon name="clock" size={12} /> Queued{attempts ? ` (retry ${attempts})` : ""}</span>
+  : <span class="muted">-</span>}

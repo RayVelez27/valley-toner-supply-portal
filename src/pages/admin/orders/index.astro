@@ -1,0 +1,89 @@
+---
+import Layout from "../../../components/Layout.astro";
+import Icon from "../../../components/Icon.astro";
+import StatusPill from "../../../components/StatusPill.astro";
+import SyncPill from "../../../components/SyncPill.astro";
+import { all, one } from "../../../lib/db";
+import { niceDate, usd } from "../../../lib/format";
+import { orderNumber } from "../../../lib/money";
+
+const status = Astro.url.searchParams.get("status") ?? "open";
+const q = (Astro.url.searchParams.get("q") ?? "").trim();
+
+const where: string[] = [];
+const params: unknown[] = [];
+if (status === "open") where.push("o.status = 'paid'");
+else if (status === "sync_failed") where.push("o.qbo_sync_status = 'failed'");
+else if (["paid", "fulfilled", "pending_payment", "expired", "cancelled"].includes(status)) {
+  params.push(status);
+  where.push(`o.status = $${params.length}`);
+}
+if (q) {
+  params.push(`%${q}%`);
+  const n = params.length;
+  where.push(`(c.company_name ilike $${n} or ('W' || (10000 + o.id)::text) ilike $${n} or o.po_number ilike $${n})`);
+}
+const rows = await all(
+  `select o.*, c.company_name, (select count(*) from order_lines l where l.order_id = o.id) as line_count
+   from orders o join customers c on c.id = o.customer_id
+   ${where.length ? `where ${where.join(" and ")}` : ""}
+   order by o.created_at desc limit 200`,
+  params,
+);
+const counts = (await one(
+  "select count(*) filter (where status = 'paid') as open, " +
+    "count(*) filter (where qbo_sync_status = 'failed') as sync_failed from orders",
+))!;
+const chips: Array<[string, string]> = [
+  ["open", "To fulfill"], ["sync_failed", "Sync failed"], ["fulfilled", "Fulfilled"], ["pending_payment", "Awaiting payment"], ["all", "All"],
+];
+---
+<Layout title="Orders" nav="orders">
+  <section class="page-head">
+    <div>
+      <p class="eyebrow">Admin</p>
+      <h1>Orders</h1>
+      <p class="lead">Paid portal orders land under "To fulfill". Mark them fulfilled once they ship.</p>
+    </div>
+  </section>
+
+  <div class="toolbar">
+    <nav class="chips" aria-label="Filter orders">
+      {chips.map(([key, label]) => (
+        <a class="chip" href={`?status=${key}`} aria-current={status === key ? "true" : undefined}>{label}
+          {key === "open" && counts.open > 0 && <span class="n">{counts.open}</span>}
+          {key === "sync_failed" && counts.sync_failed > 0 && <span class="n">{counts.sync_failed}</span>}
+        </a>
+      ))}
+    </nav>
+    <form class="search" method="get">
+      <input type="hidden" name="status" value={status}>
+      <Icon name="search" />
+      <span class="sr-only">Search orders</span>
+      <input type="search" name="q" value={q} placeholder="Company, order #, or PO">
+    </form>
+  </div>
+
+  {rows.length ? (
+    <div class="panel"><div class="table-wrap">
+      <table class="data">
+        <thead><tr><th>Order</th><th>Customer</th><th>Placed</th><th>Status</th><th>QuickBooks</th><th class="num">Items</th><th class="num">Total</th></tr></thead>
+        <tbody>
+          {rows.map((o) => (
+            <tr>
+              <td><a class="row-link" href={`/admin/orders/${o.id}`}>{orderNumber(o.id)}</a>{o.po_number && <Fragment><br><small class="muted">PO {o.po_number}</small></Fragment>}</td>
+              <td>{o.company_name}</td>
+              <td class="muted">{niceDate(o.created_at)}</td>
+              <td><StatusPill status={o.status} /></td>
+              <td><SyncPill status={o.qbo_sync_status} attempts={o.qbo_sync_attempts} /></td>
+              <td class="num">{o.line_count}</td>
+              <td class="num"><strong>{usd(o.total)}</strong></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div></div>
+  ) : (
+    <div class="empty"><Icon name="package" size={32} /><strong>No orders here</strong><p>Orders matching this filter will show up here.</p></div>
+  )}
+</Layout>

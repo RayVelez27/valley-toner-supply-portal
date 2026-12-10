@@ -1,11 +1,112 @@
-# Valley Toner Supply: Business Portal (demo)
+# Valley Toner Supply: Customer Reorder Portal (Netlify)
 
-Clickable mockup of the Valley Toner Supply customer reorder portal, with made-up data.
+The Valley Toner Supply reorder portal, rebuilt from the original Python app to run entirely on **Netlify**.
+Customers sign in with an emailed link, see what they've bought before at their own pricing,
+reorder, pay through Stripe Checkout, and every paid order is recorded in QuickBooks Online as a
+Sales Receipt.
 
-Static site with relative links: works on Netlify, GitHub Pages, or any static host (publish the repo root, no build step).
+## Stack
 
-- Sign in with any email. Emails starting with `admin` open the admin view; anything else opens the customer view.
-- Use the bar at the bottom of each page to switch between the **Customer** and **Admin** views.
-- Browsing, search, and the cart work. Checkout and admin actions are simulated; nothing is saved.
+| Piece | Choice |
+| --- | --- |
+| App | TypeScript, [Astro](https://astro.build) in server mode, the original `portal.css` / `portal.js` |
+| Hosting | Netlify: pages and API routes run as Netlify Functions, static files on the CDN |
+| Background work | Netlify Scheduled Function `qbo-sync`, every 10 minutes |
+| Database | Postgres via `pg` (Neon / Netlify DB in production, any Postgres locally) |
+| Login | Email magic link (Resend) + signed httpOnly session cookie |
+| Payments | Stripe Checkout (hosted) + webhook |
+| Accounting | QuickBooks Online REST API (OAuth2, Change Data Capture, SalesReceipt) |
 
-All companies, people, orders and prices here are fictional.
+## Layout
+
+```
+src/
+  middleware.ts       CSRF check, loads the signed-in user, gates customer/admin areas, security headers
+  lib/
+    config.ts         environment variables (.env locally)
+    db.ts             Postgres pool + helpers (plain SQL)
+    money.ts          money math in integer cents, cart parsing (unit tested)
+    auth.ts           magic links, session cookie
+    limits.ts         rate limits and locks stored in Postgres (functions share no memory)
+    orders.ts         catalog, order history, order creation (always scoped by customer)
+    stripe.ts         Checkout Session + webhook handling
+    qbo.ts            QuickBooks OAuth, resumable import, change polling, SalesReceipt push
+    sync.ts           one sync cycle + post-payment work
+    email.ts          Resend emails (printed to the terminal when there's no API key)
+  components/         layout, icons, shared page pieces
+  pages/              one file per route (customer pages, /admin/*, /qbo/*, /webhooks/stripe)
+netlify/functions/
+  qbo-sync.mts        scheduled sync every 10 minutes
+migrations/           numbered .sql files, applied on every production deploy
+scripts/              migrate, create-admin, login-link, seed-demo
+tests/                Vitest unit tests (pricing, cart, QuickBooks payloads)
+```
+
+## Run it locally
+
+You need Node 22+ and a Postgres database (a free Neon project, Supabase, or Docker:
+`docker run -d -p 5432:5432 -e POSTGRES_USER=vts -e POSTGRES_PASSWORD=vts -e POSTGRES_DB=vts_portal postgres:16`).
+
+```bash
+npm install
+copy .env.example .env        # macOS/Linux: cp .env.example .env   (then set DATABASE_URL)
+
+npm run seed-demo             # runs migrations, adds a sample customer + history, prints a sign-in link
+npm run create-admin -- you@example.com "Your Name"
+npm run dev                   # http://localhost:4321
+```
+
+Open the link `seed-demo` printed to sign in as the demo customer. For yourself, run
+`npm run login-link -- you@example.com`. Without `RESEND_API_KEY`, every email (including sign-in
+links) is printed in the terminal.
+
+The scheduled sync doesn't run under `npm run dev`; use **Sync now** on `/admin/qbo` instead.
+
+```bash
+npm test                      # unit tests
+npm run check                 # type-check
+stripe listen --forward-to localhost:4321/webhooks/stripe   # Stripe webhooks locally
+```
+
+## Deploy to Netlify
+
+1. Create a Netlify site from this GitHub repo. Leave the base directory empty: the build
+   command and publish directory come from `netlify.toml`.
+2. **Database:** add Netlify DB (Neon) to the site, which sets `NETLIFY_DATABASE_URL` for you, or
+   create a Neon project and set `DATABASE_URL` (pooled) and `DATABASE_URL_UNPOOLED` (direct).
+   Pick the same region as your functions (Netlify's default is US East, Ohio).
+3. Set the environment variables from `.env.example`. Generate `SESSION_SECRET` and
+   `TOKEN_ENCRYPTION_KEY` with the command in that file and keep them stable: changing
+   `TOKEN_ENCRYPTION_KEY` means reconnecting QuickBooks. Set `BASE_URL=https://portal.<domain>`.
+4. Deploy. Production deploys run the migrations before building.
+5. Custom domain: add `portal.<domain>` in Netlify and create the DNS record it shows.
+6. **Stripe:** add a webhook endpoint `https://portal.<domain>/webhooks/stripe` for
+   `checkout.session.completed`, `checkout.session.async_payment_succeeded`,
+   `checkout.session.async_payment_failed` and `checkout.session.expired`, and put its signing secret
+   in `STRIPE_WEBHOOK_SECRET`. Choose which payment methods Checkout offers in the Stripe dashboard
+   (Settings → Payment methods); the current Stripe SDK no longer takes a card-only option in code.
+7. **QuickBooks:** add the redirect URI `https://portal.<domain>/qbo/callback` in the Intuit
+   developer portal. Start with `QBO_ENV=sandbox`.
+8. **Resend:** verify the sending domain and set `RESEND_API_KEY` / `MAIL_FROM`.
+9. Create an admin once from your machine, pointed at the production database:
+   `npm run create-admin -- you@example.com "Your Name"`. Sign in, open **QuickBooks → Connect →
+   Run full import**, then add customer logins.
+
+**Deploy previews** use the same environment variables as production unless you scope them. Point
+previews at a separate Neon branch and Stripe test keys before relying on them.
+
+## How it differs from the Python version
+
+- **No always-on server.** The 10-minute sync is a scheduled function, and the Stripe webhook sends
+  emails and pushes to QuickBooks before it answers Stripe. If that is cut short, the next scheduled
+  run picks the order up.
+- **Full import runs in steps.** Functions only run for seconds, so the QuickBooks import saves its
+  progress after every page. The admin QuickBooks page keeps it moving while open, and the scheduled
+  sync continues it otherwise.
+- **Rate limits and locks live in Postgres** (`migrations/002_serverless.sql`), since separate
+  function instances share no memory. QuickBooks token refreshes happen under a row lock, so
+  parallel functions can't overwrite each other's tokens.
+- **Money is integer cents** in code; the database columns are unchanged.
+- **Dates** on receipts and order history use Pacific time.
+- **QuickBooks tokens** are encrypted with AES-256-GCM instead of Fernet, so a database copied from
+  the Python app needs QuickBooks reconnected once.

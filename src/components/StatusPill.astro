@@ -1,0 +1,12 @@
+---
+import { statusLabel } from "../lib/format";
+
+interface Props {
+  status: string;
+}
+const { status } = Astro.props;
+---
+{status === "paid" ? <span class="pill pill-cyan">To fulfill</span>
+  : status === "fulfilled" ? <span class="pill pill-green">Fulfilled</span>
+  : status === "pending_payment" ? <span class="pill pill-yellow">Awaiting payment</span>
+  : <span class="pill pill-grey">{statusLabel(status)}</span>}

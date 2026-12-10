@@ -1,0 +1,70 @@
+---
+import Layout from "../../../components/Layout.astro";
+import Icon from "../../../components/Icon.astro";
+import { all } from "../../../lib/db";
+import { niceDate } from "../../../lib/format";
+
+const q = (Astro.url.searchParams.get("q") ?? "").trim();
+const show = Astro.url.searchParams.get("show") ?? "portal";
+const portalOnly = show === "portal" && !q;
+const rows = await all(
+  `select c.*,
+     (select count(*) from users u where u.customer_id = c.id and u.active) as user_count,
+     (select count(*) from customer_prices p where p.customer_id = c.id) as price_count,
+     (select max(paid_at) from orders o where o.customer_id = c.id) as last_portal_order
+   from customers c
+   where c.company_name ilike $1
+   ${portalOnly ? "and exists (select 1 from users u where u.customer_id = c.id)" : ""}
+   order by c.active desc, c.company_name
+   limit 300`,
+  [`%${q}%`],
+);
+---
+<Layout title="Customers" nav="customers">
+  <section class="page-head">
+    <div>
+      <p class="eyebrow">Admin</p>
+      <h1>Customers</h1>
+      <p class="lead">Customers come from QuickBooks. Give a business portal access by adding a login, then review their prices.</p>
+    </div>
+  </section>
+
+  <div class="toolbar">
+    <nav class="chips" aria-label="Filter customers">
+      <a class="chip" href="?show=portal" aria-current={portalOnly ? "true" : undefined}>With portal access</a>
+      <a class="chip" href="?show=all" aria-current={!portalOnly ? "true" : undefined}>All customers</a>
+    </nav>
+    <form class="search" method="get">
+      <Icon name="search" />
+      <span class="sr-only">Search customers</span>
+      <input type="search" name="q" value={q} placeholder="Search company name">
+    </form>
+  </div>
+
+  {rows.length ? (
+    <div class="panel"><div class="table-wrap">
+      <table class="data">
+        <thead><tr><th>Company</th><th>Billing email</th><th class="num">Logins</th><th class="num">Custom prices</th><th>Last portal order</th><th></th></tr></thead>
+        <tbody>
+          {rows.map((c) => (
+            <tr>
+              <td><a class="row-link" href={`/admin/customers/${c.id}`}>{c.company_name}</a>{!c.active && <Fragment> <span class="pill pill-grey">Inactive</span></Fragment>}</td>
+              <td class="muted">{c.billing_email || "-"}</td>
+              <td class="num">{c.user_count}</td>
+              <td class="num">{c.price_count}</td>
+              <td class="muted">{niceDate(c.last_portal_order)}</td>
+              <td class="num"><a class="btn btn-light btn-sm" href={`/admin/customers/${c.id}/prices`}>Prices</a></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div></div>
+  ) : (
+    <div class="empty"><Icon name="building" size={32} />
+      <strong>{portalOnly ? "No customers have portal access yet" : "No customers found"}</strong>
+      {portalOnly
+        ? <p>Open <a href="?show=all">all customers</a> and add a login to get started.</p>
+        : <p>Import customers from <a href="/admin/qbo">QuickBooks</a> first.</p>}
+    </div>
+  )}
+</Layout>

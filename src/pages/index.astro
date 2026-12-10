@@ -1,0 +1,90 @@
+---
+import Layout from "../components/Layout.astro";
+import Icon from "../components/Icon.astro";
+import { catalog } from "../lib/orders";
+import { niceDate, truncate, usd } from "../lib/format";
+
+const user = Astro.locals.user!;
+const products = await catalog(user.customer_id!);
+const cancelled = Astro.url.searchParams.get("checkout") === "cancelled";
+const firstName = user.name ? user.name.split(/\s+/)[0] : "";
+const shipTo = user.ship_to ?? {};
+---
+<Layout title="Your supplies" nav="supplies">
+  <section class="page-head">
+    <div>
+      <p class="eyebrow">Welcome back{firstName && `, ${firstName}`}</p>
+      <h1>Your supplies</h1>
+      <p class="lead">Everything {user.company_name} orders from us, at your account pricing. Usual quantities come from your order history.</p>
+    </div>
+    <div class="account-box">
+      <div><Icon name="building" size={15} /><div><span>Account</span><strong>{user.company_name}</strong></div></div>
+      <div><Icon name="tag" size={15} /><div><span>Pricing</span><strong>Account pricing</strong></div></div>
+      <div><Icon name="truck" size={15} /><div><span>Ships to</span><strong>{shipTo.city || "On file"}{shipTo.state && `, ${shipTo.state}`}</strong></div></div>
+    </div>
+  </section>
+
+  {cancelled && (
+    <div class="alert alert-warn" role="status"><Icon name="alert" /> Checkout was cancelled and you weren't charged. Your cart is still saved.</div>
+  )}
+
+  {products.length ? (
+    <Fragment>
+      <div class="toolbar">
+        <label class="search">
+          <Icon name="search" />
+          <span class="sr-only">Search supplies</span>
+          <input type="search" placeholder="Search name, SKU, or OEM #" data-filter=".card">
+        </label>
+        <p class="muted" style="font-size:13px">{products.length} item{products.length === 1 ? "" : "s"}</p>
+      </div>
+
+      <section class="grid" aria-label="Your supplies">
+        {products.map((p) => (
+          <article class="card" data-product={JSON.stringify({ id: p.id, name: p.name, sku: p.sku, price: p.price })}
+                   data-search={`${p.name} ${p.sku} ${p.oem_equivalent} ${p.description}`.toLowerCase()}>
+            <div class="card-top">
+              <span class="sku">{p.color && <span class={`swatch swatch-${p.color}`} aria-hidden="true"></span>}{p.sku || "No SKU"}</span>
+              {p.contract_price !== null && <span class="pill pill-cyan">Your price</span>}
+            </div>
+            <h3>{p.name}</h3>
+            {p.oem_equivalent ? <p class="sub">Remanufactured &middot; replaces OEM {p.oem_equivalent}</p>
+              : p.description ? <p class="sub">{truncate(p.description, 80)}</p> : null}
+            <dl class="facts">
+              <div><dt>Last ordered</dt><dd>{p.last_date ? niceDate(p.last_date) : "Not yet"}</dd></div>
+              <div><dt>Usual qty</dt><dd>{p.usual_qty}</dd></div>
+              {p.yield_pages && <div><dt>Page yield</dt><dd>{p.yield_pages.toLocaleString("en-US")} pages</dd></div>}
+              <div><dt>Times ordered</dt><dd>{p.times}</dd></div>
+            </dl>
+            <div class="price-row">
+              <div>
+                <div class="price">{usd(p.price)}</div>
+                <div class="price-note">per unit</div>
+              </div>
+              <span class="in-cart" data-in-cart hidden><Icon name="check" size={14} /> <span></span> in cart</span>
+            </div>
+            <div class="card-actions">
+              <div class="qty">
+                <button type="button" data-step="-1" aria-label="Decrease quantity"><Icon name="minus" size={15} /></button>
+                <input inputmode="numeric" value={String(p.usual_qty)} aria-label={`Quantity of ${p.name}`} data-qty>
+                <button type="button" data-step="1" aria-label="Increase quantity"><Icon name="plus" size={15} /></button>
+              </div>
+              <button type="button" class="btn btn-dark" data-add><Icon name="cart" /> Add to cart</button>
+            </div>
+          </article>
+        ))}
+      </section>
+      <div class="empty" data-filter-empty hidden>
+        <Icon name="search" size={28} />
+        <strong>No supplies match your search</strong>
+        <p>Try a different SKU or name, or contact us to add an item to your list.</p>
+      </div>
+    </Fragment>
+  ) : (
+    <div class="empty">
+      <Icon name="package" size={32} />
+      <strong>Your supply list is being set up</strong>
+      <p>We're loading your order history. In the meantime, email <a href="mailto:valleytoner@gmail.com">valleytoner@gmail.com</a> or call us to order.</p>
+    </div>
+  )}
+</Layout>

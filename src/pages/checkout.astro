@@ -1,0 +1,50 @@
+---
+import Message from "../components/Message.astro";
+import { checkoutLimit } from "../lib/limits";
+import { parseCart } from "../lib/money";
+import { CheckoutError, createOrder } from "../lib/orders";
+import { createCheckoutSession } from "../lib/stripe";
+
+if (Astro.request.method !== "POST") return Astro.redirect("/", 303);
+
+const user = Astro.locals.user!;
+let title = "";
+let body = "";
+
+if (!(await checkoutLimit(`user:${user.id}`))) {
+  Astro.response.status = 429;
+  title = "Slow down";
+  body = "Too many checkout attempts. Wait a minute and try again.";
+} else {
+  const form = await Astro.request.formData();
+  let cart: Map<number, number> | null = null;
+  try {
+    cart = parseCart(String(form.get("lines") ?? ""));
+  } catch (err) {
+    Astro.response.status = 400;
+    title = "Couldn't start checkout";
+    body = (err as Error).message;
+  }
+  if (cart) {
+    try {
+      const { order, lines } = await createOrder(
+        user, cart, String(form.get("po_number") ?? "").trim(), String(form.get("notes") ?? "").trim(),
+      );
+      const url = await createCheckoutSession(user, order, lines);
+      return Astro.redirect(url, 303);
+    } catch (err) {
+      if (err instanceof CheckoutError) {
+        Astro.response.status = 400;
+        title = "Couldn't start checkout";
+        body = err.message;
+      } else {
+        console.error("Stripe checkout failed", err);
+        Astro.response.status = 502;
+        title = "Payment is unavailable";
+        body = "We couldn't reach our payment provider. Please try again in a few minutes, or call us to place your order.";
+      }
+    }
+  }
+}
+---
+<Message title={title} body={body} />

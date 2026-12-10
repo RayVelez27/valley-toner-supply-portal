@@ -1,0 +1,136 @@
+---
+import Icon from "./Icon.astro";
+import { MESSAGES, initials } from "../lib/format";
+
+interface Props {
+  title?: string;
+  nav?: string;
+  /** Centered single-card pages (sign-in, messages) skip the page wrapper and flash message. */
+  center?: boolean;
+}
+const { title = "Business Portal", nav, center = false } = Astro.props;
+const user = Astro.locals.user;
+const isCustomer = user?.role === "customer";
+const isAdmin = user?.role === "admin";
+const flash = MESSAGES[Astro.url.searchParams.get("ok") ?? ""];
+const v = __ASSET_V__;
+const current = (name: string) => (nav === name ? "page" : undefined);
+---
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>{title} | Valley Toner Supply</title>
+  <link rel="icon" href="/static/favicon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Sora:wght@500;600;700;800&display=swap">
+  <link rel="stylesheet" href={`/static/portal.css?v=${v}`}>
+  <slot name="head" />
+</head>
+<body data-user={isCustomer ? String(user!.id) : undefined}>
+  <header class="top">
+    <div class="wrap">
+      <a class="brand" href={isAdmin ? "/admin" : "/"} aria-label="Valley Toner Supply portal home">
+        <img src="/static/logo-white.png" alt="Valley Toner Supply" width="276" height="73">
+        <span class="brand-tag">{isAdmin ? "Admin" : "Business Portal"}</span>
+      </a>
+      {user && (
+        <Fragment>
+          <nav class="nav" aria-label="Main">
+            {isAdmin ? (
+              <Fragment>
+                <a href="/admin/orders" aria-current={current("orders")}>Orders</a>
+                <a href="/admin/customers" aria-current={current("customers")}>Customers</a>
+                <a href="/admin/qbo" aria-current={current("qbo")}>QuickBooks</a>
+              </Fragment>
+            ) : (
+              <Fragment>
+                <a href="/" aria-current={current("supplies")}>Supplies</a>
+                <a href="/orders" aria-current={current("orders")}>Orders</a>
+              </Fragment>
+            )}
+          </nav>
+          <div class="top-right">
+            <div class="who">
+              <strong>{user.name || user.email}</strong>
+              <span>{isCustomer ? user.company_name : "Valley Toner Supply"}</span>
+            </div>
+            <span class="avatar" aria-hidden="true">{initials(user.name || user.email)}</span>
+            {isCustomer && (
+              <button type="button" class="cart-btn" data-open-cart aria-label="Open cart">
+                <Icon name="cart" size={17} /><span class="label">Cart</span>
+                <span class="badge-count" data-cart-count hidden>0</span>
+              </button>
+            )}
+            <form method="post" action="/logout">
+              <button class="icon-btn" type="submit" title="Sign out" aria-label="Sign out"><Icon name="logout" size={17} /></button>
+            </form>
+          </div>
+        </Fragment>
+      )}
+    </div>
+    <div class="cmyk" aria-hidden="true"></div>
+  </header>
+
+  {center ? (
+    <slot />
+  ) : (
+    <main class="wrap">
+      {flash && <div class="alert alert-ok" role="status"><Icon name="check-circle" /> {flash}</div>}
+      <slot />
+    </main>
+  )}
+
+  <footer class="foot">
+    <div class="wrap">
+      <span>&copy; Valley Toner Supply &middot; Remanufactured toner &amp; ink for Central Valley businesses</span>
+      <span>Need help with an order? <a href="mailto:valleytoner@gmail.com">valleytoner@gmail.com</a></span>
+    </div>
+  </footer>
+
+  {isCustomer && (
+    <Fragment>
+      <dialog class="drawer" id="cart" aria-labelledby="cart-title">
+        <div class="drawer-head">
+          <div>
+            <h2 id="cart-title">Your cart</h2>
+            <p data-cart-summary>Nothing in your cart yet</p>
+          </div>
+          <button type="button" class="icon-btn" data-close-cart aria-label="Close cart"><Icon name="x" size={18} /></button>
+        </div>
+        <ul class="drawer-lines" data-cart-lines></ul>
+        <div class="drawer-empty" data-cart-empty>
+          <Icon name="cart" size={32} />
+          <p>Add supplies from your list to get started.</p>
+        </div>
+        <form class="drawer-foot" method="post" action="/checkout" data-checkout hidden>
+          <input type="hidden" name="lines" data-cart-input>
+          <div class="field">
+            <label for="po_number">PO number <small>optional</small></label>
+            <input id="po_number" name="po_number" maxlength="40" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="notes">Delivery notes <small>optional</small></label>
+            <textarea id="notes" name="notes" maxlength="1000" rows="2"></textarea>
+          </div>
+          <dl class="totals">
+            <div class="grand"><dt>Subtotal</dt><dd data-cart-subtotal>$0.00</dd></div>
+          </dl>
+          <p class="fine">Prices are your account pricing. Shipping and tax are confirmed on the next step.</p>
+          <button class="btn btn-dark btn-block" type="submit"><Icon name="arrow-right" /> Checkout securely</button>
+          <p class="fine" style="text-align:center">Card payment through Stripe. We never see your card number.</p>
+        </form>
+      </dialog>
+      <div class="toast" role="status" aria-live="polite" data-toast hidden>
+        <Icon name="check-circle" size={18} />
+        <div><strong data-toast-title></strong><span class="muted" data-toast-body></span><br>
+          <button type="button" class="link-btn" data-open-cart>View cart</button></div>
+      </div>
+    </Fragment>
+  )}
+  {user && <script is:inline src={`/static/portal.js?v=${v}`} defer></script>}
+</body>
+</html>

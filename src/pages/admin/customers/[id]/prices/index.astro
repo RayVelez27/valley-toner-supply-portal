@@ -1,0 +1,133 @@
+---
+import Layout from "../../../../../components/Layout.astro";
+import Icon from "../../../../../components/Icon.astro";
+import Message from "../../../../../components/Message.astro";
+import { all, one, tx } from "../../../../../lib/db";
+import { niceDate, usd } from "../../../../../lib/format";
+import { fromCents, toCents } from "../../../../../lib/money";
+
+const id = Number(Astro.params.id);
+const customer = Number.isSafeInteger(id) ? await one("select * from customers where id = $1", [id]) : null;
+if (!customer) return Astro.rewrite("/404");
+const admin = Astro.locals.user!;
+
+let error = "";
+if (Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+  const upserts: Array<{ product_id: number; unit_price: string }> = [];
+  const clears: number[] = [];
+  const bad: string[] = [];
+  for (const [key, raw] of form.entries()) {
+    if (!key.startsWith("price_")) continue;
+    const pid = Number(key.slice("price_".length));
+    if (!Number.isSafeInteger(pid)) continue;
+    const value = String(raw).trim().replace(/[$,]/g, "");
+    if (value === "") {
+      clears.push(pid);
+      continue;
+    }
+    if (!/^\d*\.?\d+$|^\d+\.$/.test(value)) {
+      bad.push(value);
+      continue;
+    }
+    upserts.push({ product_id: pid, unit_price: fromCents(toCents(value)) });
+  }
+  if (bad.length) {
+    error = `These prices aren't valid numbers: ${bad.slice(0, 5).join(", ")}`;
+  } else {
+    await tx(async (c) => {
+      if (clears.length) {
+        await c.query("delete from customer_prices where customer_id = $1 and product_id = any($2::bigint[])", [id, clears]);
+      }
+      if (upserts.length) {
+        await c.query(
+          `insert into customer_prices (customer_id, product_id, unit_price, updated_by)
+           select $1, x.product_id, x.unit_price, $2
+           from jsonb_to_recordset($3::jsonb) as x(product_id bigint, unit_price numeric)
+           join products p on p.id = x.product_id
+           on conflict (customer_id, product_id) do update
+             set unit_price = excluded.unit_price, updated_by = excluded.updated_by, updated_at = now()
+           where customer_prices.unit_price is distinct from excluded.unit_price`,
+          [id, admin.id, JSON.stringify(upserts)],
+        );
+      }
+    });
+    const showAll = form.get("show") === "all";
+    return Astro.redirect(`/admin/customers/${id}/prices?ok=prices_saved${showAll ? "&show=all" : ""}`, 303);
+  }
+  Astro.response.status = 400;
+}
+
+const showAll = Astro.url.searchParams.get("show") === "all";
+const rows = error ? [] : await all(
+  `select p.id, p.sku, p.name, p.list_price, p.active, cp.unit_price as contract_price,
+     (select ph.unit_price from purchase_history ph where ph.customer_id = $1 and ph.product_id = p.id
+      order by ph.txn_date desc, ph.id desc limit 1) as last_paid,
+     (select max(ph.txn_date) from purchase_history ph where ph.customer_id = $1 and ph.product_id = p.id) as last_date
+   from products p
+   left join customer_prices cp on cp.product_id = p.id and cp.customer_id = $1
+   where p.active
+   ${showAll ? "" : "and (cp.product_id is not null or exists (select 1 from purchase_history ph where ph.customer_id = $1 and ph.product_id = p.id))"}
+   order by p.name`,
+  [id],
+);
+const two = (v: string) => fromCents(toCents(v));
+---
+{error ? (
+  <Message title="Something went wrong" body={error} />
+) : (
+<Layout title={`Prices: ${customer.company_name}`} nav="customers">
+  <a class="back" href={`/admin/customers/${customer.id}`}><Icon name="arrow-left" size={14} /> {customer.company_name}</a>
+  <section class="page-head" style="margin-top:16px">
+    <div>
+      <p class="eyebrow">Account pricing</p>
+      <h1>{customer.company_name}</h1>
+      <p class="lead">Leave a price blank to use the list price. Customers only see items they've bought before or that have a price here.</p>
+    </div>
+    <form method="post" action={`/admin/customers/${customer.id}/prices/seed`}>
+      <button class="btn btn-light" type="submit" title="Fill blank prices with the price on each item's most recent invoice"><Icon name="refresh" /> Fill from last invoice</button>
+    </form>
+  </section>
+
+  <div class="toolbar">
+    <nav class="chips" aria-label="Which products">
+      <a class="chip" href="?" aria-current={!showAll ? "true" : undefined}>Bought or priced</a>
+      <a class="chip" href="?show=all" aria-current={showAll ? "true" : undefined}>All products</a>
+    </nav>
+    <label class="search">
+      <Icon name="search" />
+      <span class="sr-only">Filter products</span>
+      <input type="search" placeholder="Filter by name or SKU" data-filter="tr[data-search]">
+    </label>
+  </div>
+
+  {rows.length ? (
+    <form method="post">
+      <input type="hidden" name="show" value={showAll ? "all" : ""}>
+      <div class="panel"><div class="table-wrap">
+        <table class="data">
+          <thead><tr><th>Product</th><th>SKU</th><th>Last bought</th><th class="num">Last paid</th><th class="num">List price</th><th class="num">Customer price</th></tr></thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr data-search={`${r.name} ${r.sku}`.toLowerCase()}>
+                <td>{r.name}</td>
+                <td class="muted">{r.sku || "-"}</td>
+                <td class="muted">{niceDate(r.last_date)}</td>
+                <td class="num">{usd(r.last_paid)}</td>
+                <td class="num muted">{usd(r.list_price)}</td>
+                <td class="num"><input class="price-input" name={`price_${r.id}`} inputmode="decimal" placeholder={two(r.list_price)}
+                    value={r.contract_price !== null ? two(r.contract_price) : ""} aria-label={`Price for ${r.name}`}></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div></div>
+      <div class="actions" style="margin-top:16px;justify-content:flex-end">
+        <button class="btn btn-dark" type="submit"><Icon name="check" /> Save prices</button>
+      </div>
+    </form>
+  ) : (
+    <div class="empty"><Icon name="tag" size={32} /><strong>No purchase history yet</strong><p>Show <a href="?show=all">all products</a> to set prices for this customer.</p></div>
+  )}
+</Layout>
+)}

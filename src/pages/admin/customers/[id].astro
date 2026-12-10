@@ -1,0 +1,87 @@
+---
+import Layout from "../../../components/Layout.astro";
+import Icon from "../../../components/Icon.astro";
+import StatusPill from "../../../components/StatusPill.astro";
+import SyncPill from "../../../components/SyncPill.astro";
+import { all, one } from "../../../lib/db";
+import { niceDate, usd } from "../../../lib/format";
+import { orderNumber } from "../../../lib/money";
+
+const id = Number(Astro.params.id);
+const customer = Number.isSafeInteger(id) ? await one("select * from customers where id = $1", [id]) : null;
+if (!customer) return Astro.rewrite("/404");
+const users = await all("select * from users where customer_id = $1 order by active desc, name, email", [id]);
+const recent = await all(
+  "select * from orders where customer_id = $1 and status <> 'expired' order by created_at desc limit 10",
+  [id],
+);
+const shipTo = customer.ship_to ?? {};
+---
+<Layout title={customer.company_name} nav="customers">
+  <a class="back" href="/admin/customers"><Icon name="arrow-left" size={14} /> All customers</a>
+  <section class="page-head" style="margin-top:16px">
+    <div>
+      <p class="eyebrow">Customer{customer.qbo_customer_id && <Fragment> &middot; QuickBooks #{customer.qbo_customer_id}</Fragment>}</p>
+      <h1>{customer.company_name}</h1>
+      <p class="lead">{customer.billing_email || "No billing email in QuickBooks"}{shipTo.city && <Fragment> &middot; {shipTo.city}, {shipTo.state}</Fragment>}</p>
+    </div>
+    <a class="btn btn-dark" href={`/admin/customers/${customer.id}/prices`}><Icon name="tag" /> Edit prices</a>
+  </section>
+
+  {!customer.active && (
+    <div class="alert alert-warn"><Icon name="alert" /> This customer is inactive in QuickBooks, so their users can't sign in.</div>
+  )}
+
+  <div class="detail-grid">
+    <div class="panel">
+      <div class="panel-head"><h2>Portal logins</h2></div>
+      {users.length ? (
+        <div class="table-wrap"><table class="data">
+          <thead><tr><th>Name</th><th>Email</th><th>Last sign-in</th><th></th></tr></thead>
+          <tbody>
+            {users.map((u) => (
+              <tr>
+                <td>{u.name || "-"}{!u.active && <Fragment> <span class="pill pill-grey">Disabled</span></Fragment>}</td>
+                <td>{u.email}</td>
+                <td class="muted">{u.last_login_at ? niceDate(u.last_login_at) : "Never"}</td>
+                <td class="num"><div class="actions" style="justify-content:flex-end">
+                  {u.active && (
+                    <form method="post" action={`/admin/users/${u.id}/send-link`}><button class="btn btn-light btn-sm" type="submit"><Icon name="mail" size={14} /> Send link</button></form>
+                  )}
+                  <form method="post" action={`/admin/users/${u.id}/toggle`}><button class={`btn ${u.active ? "btn-danger" : "btn-light"} btn-sm`} type="submit">{u.active ? "Disable" : "Enable"}</button></form>
+                </div></td>
+              </tr>
+            ))}
+          </tbody>
+        </table></div>
+      ) : (
+        <div class="panel-body muted">No one at {customer.company_name} can sign in yet.</div>
+      )}
+    </div>
+
+    <div class="panel">
+      <div class="panel-head"><h2>Add a login</h2></div>
+      <form class="panel-body" method="post" action={`/admin/customers/${customer.id}/users`} style="display:grid;gap:14px">
+        <div class="field"><label for="name">Name</label><input id="name" name="name" autocomplete="off"></div>
+        <div class="field"><label for="email">Email</label><input id="email" name="email" type="email" required autocomplete="off" value={users.length ? "" : (customer.billing_email || "")}></div>
+        <label class="check"><input type="checkbox" name="send_link" value="1" checked> Email them a sign-in link now</label>
+        <button class="btn btn-dark" type="submit"><Icon name="plus" /> Add login</button>
+      </form>
+    </div>
+  </div>
+
+  {recent.length > 0 && (
+    <div class="panel">
+      <div class="panel-head"><h2>Recent portal orders</h2></div>
+      <div class="table-wrap"><table class="data">
+        <thead><tr><th>Order</th><th>Placed</th><th>Status</th><th>QuickBooks</th><th class="num">Total</th></tr></thead>
+        <tbody>
+          {recent.map((o) => (
+            <tr><td><a class="row-link" href={`/admin/orders/${o.id}`}>{orderNumber(o.id)}</a></td><td class="muted">{niceDate(o.created_at)}</td>
+              <td><StatusPill status={o.status} /></td><td><SyncPill status={o.qbo_sync_status} attempts={o.qbo_sync_attempts} /></td><td class="num">{usd(o.total)}</td></tr>
+          ))}
+        </tbody>
+      </table></div>
+    </div>
+  )}
+</Layout>

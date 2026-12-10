@@ -1,0 +1,12 @@
+# Netlify settings. Leave the base directory empty in the Netlify UI.
+
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+# Only production deploys touch the production database schema.
+[context.production]
+  command = "npm run migrate && npm run build"

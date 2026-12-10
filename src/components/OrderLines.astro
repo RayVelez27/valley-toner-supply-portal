@@ -1,0 +1,25 @@
+---
+import type { Order } from "../lib/orders";
+import { usd } from "../lib/format";
+
+interface Props {
+  order: Order;
+}
+const { order } = Astro.props;
+---
+<div class="table-wrap">
+  <table class="data">
+    <thead><tr><th>Item</th><th>SKU</th><th class="num">Qty</th><th class="num">Unit price</th><th class="num">Total</th></tr></thead>
+    <tbody>
+      {order.lines.map((l) => (
+        <tr><td>{l.name}</td><td class="muted">{l.sku || "-"}</td><td class="num">{l.qty}</td><td class="num">{usd(l.unit_price)}</td><td class="num">{usd(l.line_total)}</td></tr>
+      ))}
+    </tbody>
+    <tfoot>
+      <tr><td colspan="4" class="num muted">Subtotal</td><td class="num">{usd(order.subtotal)}</td></tr>
+      {Number(order.shipping) > 0 && <tr><td colspan="4" class="num muted">Shipping</td><td class="num">{usd(order.shipping)}</td></tr>}
+      {Number(order.tax) > 0 && <tr><td colspan="4" class="num muted">Sales tax</td><td class="num">{usd(order.tax)}</td></tr>}
+      <tr class="grand"><td colspan="4" class="num">Total</td><td class="num">{usd(order.total)}</td></tr>
+    </tfoot>
+  </table>
+</div>

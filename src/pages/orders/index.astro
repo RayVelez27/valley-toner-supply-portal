@@ -1,0 +1,61 @@
+---
+import Layout from "../../components/Layout.astro";
+import Icon from "../../components/Icon.astro";
+import { history } from "../../lib/orders";
+import { niceDate, qty, statusLabel, usd, usdCents } from "../../lib/format";
+import { lineCents, toCents } from "../../lib/money";
+
+const user = Astro.locals.user!;
+const entries = await history(user.customer_id!);
+---
+<Layout title="Your orders" nav="orders">
+  <section class="page-head">
+    <div>
+      <p class="eyebrow">{user.company_name}</p>
+      <h1>Past orders</h1>
+      <p class="lead">Online orders and invoices from Valley Toner. Use "Reorder" to put the same items in your cart at today's prices.</p>
+    </div>
+  </section>
+
+  {entries.length ? (
+    <div class="panel">
+      {entries.map((e) => (
+        <details class="order">
+          <summary>
+            <div class="order-title">
+              <strong>{e.label}</strong>
+              <span>{niceDate(e.date)} &middot; {e.lines.length} item{e.lines.length === 1 ? "" : "s"}</span>
+            </div>
+            <span class="hide-sm">
+              {e.status === "pending_payment" ? <span class="pill pill-yellow">{statusLabel(e.status)}</span>
+                : e.status === "paid" ? <span class="pill pill-cyan">Processing</span>
+                : <span class="pill pill-green">{statusLabel(e.status)}</span>}
+            </span>
+            <span class="order-total">{usd(e.total)}</span>
+            <span class="muted hide-sm" style="font-size:12px">Details</span>
+          </summary>
+          <ul class="order-lines">
+            {e.lines.map((l) => (
+              <li>
+                <div>{l.name}<small>{l.sku || "No SKU"} &middot; {qty(l.qty)} &times; {usd(l.unit_price)}</small></div>
+                <span class="tabular">{usdCents(lineCents(toCents(l.unit_price), l.qty))}</span>
+              </li>
+            ))}
+          </ul>
+          <div class="order-foot">
+            {e.kind === "portal" && <a class="btn btn-light btn-sm" href={`/orders/${e.id}`}>View order</a>}
+            {e.reorder.length > 0 && (
+              <button type="button" class="btn btn-dark btn-sm" data-reorder={JSON.stringify(e.reorder)}><Icon name="refresh" size={14} /> Reorder</button>
+            )}
+          </div>
+        </details>
+      ))}
+    </div>
+  ) : (
+    <div class="empty">
+      <Icon name="package" size={32} />
+      <strong>No orders yet</strong>
+      <p>Your invoices and online orders will appear here.</p>
+    </div>
+  )}
+</Layout>

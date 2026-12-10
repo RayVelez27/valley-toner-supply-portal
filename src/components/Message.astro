@@ -1,0 +1,19 @@
+---
+import Layout from "./Layout.astro";
+
+interface Props {
+  title: string;
+  body: string;
+}
+const { title, body } = Astro.props;
+const user = Astro.locals.user;
+---
+<Layout title={title} center>
+  <main class="center-page">
+    <div class="auth-card">
+      <h1>{title}</h1>
+      <p>{body}</p>
+      <p class="help"><a href={user?.role === "admin" ? "/admin" : "/"}>Back to the portal</a></p>
+    </div>
+  </main>
+</Layout>

@@ -1,0 +1,108 @@
+---
+import Layout from "../../../components/Layout.astro";
+import Icon from "../../../components/Icon.astro";
+import SyncPill from "../../../components/SyncPill.astro";
+import { all, one } from "../../../lib/db";
+import { niceDate } from "../../../lib/format";
+import { orderNumber } from "../../../lib/money";
+import { status } from "../../../lib/qbo";
+
+const error = Astro.url.searchParams.get("error") ?? "";
+const qbo = await status();
+const failed = await all(
+  `select o.*, c.company_name from orders o join customers c on c.id = o.customer_id
+   where o.qbo_sync_status in ('failed', 'pending') and o.status in ('paid', 'fulfilled') order by o.id desc limit 50`,
+);
+const stats = (await one(
+  "select (select count(*) from customers) as customers, (select count(*) from products) as products, " +
+    "(select count(distinct qbo_txn_id) from purchase_history) as transactions",
+))!;
+const job = qbo.importJob;
+const phaseLabel: Record<string, string> = { Customer: "customers", Item: "products", Invoice: "invoices", SalesReceipt: "sales receipts" };
+const fmt = (n: number) => n.toLocaleString("en-US");
+const env = qbo.environment.charAt(0).toUpperCase() + qbo.environment.slice(1);
+---
+<Layout title="QuickBooks" nav="qbo">
+  <section class="page-head">
+    <div>
+      <p class="eyebrow">Admin &middot; {env}</p>
+      <h1>QuickBooks</h1>
+      <p class="lead">The portal imports customers, products and invoices from QuickBooks, checks for changes every 10 minutes, and records each paid order as a Sales Receipt.</p>
+    </div>
+    <div class="actions">
+      {qbo.connected ? (
+        <Fragment>
+          <form method="post" action="/admin/qbo/sync"><button class="btn btn-light" type="submit"><Icon name="refresh" /> Sync now</button></form>
+          <form method="post" action="/admin/qbo/import"><button class="btn btn-dark" type="submit">Run full import</button></form>
+        </Fragment>
+      ) : qbo.configured ? (
+        <a class="btn btn-dark" href="/qbo/connect"><Icon name="link" /> Connect QuickBooks</a>
+      ) : null}
+    </div>
+  </section>
+
+  {error && <div class="alert alert-error" role="alert"><Icon name="alert" /> {error}</div>}
+  {!qbo.configured ? (
+    <div class="alert alert-warn"><Icon name="alert" /> Set QBO_CLIENT_ID, QBO_CLIENT_SECRET and TOKEN_ENCRYPTION_KEY to enable QuickBooks.</div>
+  ) : !qbo.connected ? (
+    <div class="alert alert-warn"><Icon name="alert" /> QuickBooks isn't connected. Paid orders will queue until it is.</div>
+  ) : null}
+  {qbo.lastError && <div class="alert alert-error" role="alert"><Icon name="alert" /> {qbo.lastError}</div>}
+  {job && qbo.connected && (
+    <div class="alert alert-info" role="status" data-import-running={job.error ? undefined : "1"}>
+      <Icon name="clock" /> Full import in progress: now importing {phaseLabel[job.phase]}.
+      So far {fmt(job.counts.customers)} customers, {fmt(job.counts.items)} products and {fmt(job.counts.transactions)} transactions.
+      {job.error ? " It hit an error and will retry on the next scheduled sync, or press Run full import to restart." : " This page continues it automatically while open."}
+    </div>
+  )}
+
+  <div class="stat-row">
+    <div class="stat"><span>Customers</span><strong>{fmt(stats.customers)}</strong></div>
+    <div class="stat"><span>Products</span><strong>{fmt(stats.products)}</strong></div>
+    <div class="stat"><span>Imported transactions</span><strong>{fmt(stats.transactions)}</strong></div>
+  </div>
+
+  <div class="detail-grid">
+    <div class="panel">
+      <div class="panel-head"><h2>Orders waiting on QuickBooks</h2></div>
+      {failed.length ? (
+        <div class="table-wrap"><table class="data">
+          <thead><tr><th>Order</th><th>Customer</th><th>Status</th><th>Error</th></tr></thead>
+          <tbody>
+            {failed.map((o) => (
+              <tr><td><a class="row-link" href={`/admin/orders/${o.id}`}>{orderNumber(o.id)}</a></td><td>{o.company_name}</td>
+                <td><SyncPill status={o.qbo_sync_status} attempts={o.qbo_sync_attempts} /></td><td class="error-text">{o.qbo_sync_error || ""}</td></tr>
+            ))}
+          </tbody>
+        </table></div>
+      ) : (
+        <div class="panel-body muted"><Icon name="check-circle" /> Every paid order is in QuickBooks.</div>
+      )}
+    </div>
+    <div class="panel">
+      <div class="panel-head"><h2>Connection</h2></div>
+      <div class="panel-body">
+        <dl class="kv">
+          <div><dt>Status</dt><dd>{qbo.connected ? <span class="pill pill-green">Connected</span> : <span class="pill pill-red">Not connected</span>}</dd></div>
+          {qbo.realmId && <div><dt>Company ID</dt><dd>{qbo.realmId}</dd></div>}
+          <div><dt>Last sync</dt><dd>{qbo.lastSync ? niceDate(qbo.lastSync) : "Never"}</dd></div>
+          {qbo.refreshExpiresAt && <div><dt>Authorization renews by</dt><dd>{niceDate(qbo.refreshExpiresAt)}</dd></div>}
+        </dl>
+        {qbo.connected && (
+          <form method="post" action="/admin/qbo/disconnect" style="margin-top:20px">
+            <button class="btn btn-danger btn-sm" type="submit">Disconnect</button>
+          </form>
+        )}
+      </div>
+    </div>
+  </div>
+
+  <script is:inline>
+    // Keep a running import moving while this page is open (each step runs for a few seconds).
+    if (document.querySelector("[data-import-running]")) {
+      fetch("/admin/qbo/import/step", { method: "POST" })
+        .catch(() => {})
+        .finally(() => setTimeout(() => location.reload(), 800));
+    }
+  </script>
+</Layout>

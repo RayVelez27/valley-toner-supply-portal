@@ -1,0 +1,41 @@
+---
+import Message from "../../../../components/Message.astro";
+import { createLoginLink } from "../../../../lib/auth";
+import { one } from "../../../../lib/db";
+import { sendLoginLink } from "../../../../lib/email";
+
+if (Astro.request.method !== "POST") return Astro.redirect(`/admin/customers/${Astro.params.id}`, 303);
+
+const customerId = Number(Astro.params.id);
+const customer = Number.isSafeInteger(customerId) ? await one("select id from customers where id = $1", [customerId]) : null;
+if (!customer) return Astro.rewrite("/404");
+
+const form = await Astro.request.formData();
+const email = String(form.get("email") ?? "").trim().toLowerCase();
+const name = String(form.get("name") ?? "").trim();
+let error = "";
+
+const existing = await one("select * from users where lower(email) = $1", [email]);
+if (!email || !email.includes("@")) {
+  error = "Enter a valid email address.";
+} else if (existing && existing.customer_id !== customerId) {
+  error = "That email already belongs to another account.";
+} else {
+  const row = (await one(
+    `insert into users (customer_id, email, name) values ($1, $2, $3)
+     on conflict ((lower(email))) do update set active = true, name = coalesce(nullif(excluded.name, ''), users.name)
+     returning *`,
+    [customerId, email, name],
+  ))!;
+  if (form.get("send_link")) {
+    try {
+      await sendLoginLink(row.email, row.name, await createLoginLink(row.id));
+    } catch (err) {
+      console.error("Could not send sign-in link", err);
+    }
+  }
+  return Astro.redirect(`/admin/customers/${customerId}?ok=user_added`, 303);
+}
+Astro.response.status = 400;
+---
+<Message title="Something went wrong" body={error} />

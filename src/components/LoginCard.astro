@@ -1,0 +1,27 @@
+---
+import Icon from "./Icon.astro";
+
+interface Props {
+  error?: string;
+  email?: string;
+  next?: string;
+}
+const { error = "", email = "", next = "" } = Astro.props;
+---
+<main class="center-page">
+  <div class="auth-card">
+    <p class="eyebrow">Business Portal</p>
+    <h1>Sign in to reorder</h1>
+    <p>Enter the email on your Valley Toner account and we'll send you a sign-in link. No password needed.</p>
+    {error && <div class="alert alert-error" role="alert"><Icon name="alert" /> {error}</div>}
+    <form method="post" action="/login">
+      <input type="hidden" name="next" value={next}>
+      <div class="field">
+        <label for="email">Work email</label>
+        <input id="email" name="email" type="email" autocomplete="email" required autofocus value={email}>
+      </div>
+      <button class="btn btn-dark btn-block" type="submit"><Icon name="mail" /> Email me a sign-in link</button>
+    </form>
+    <p class="help">New to ordering online? Ask us to set up portal access at <a href="mailto:valleytoner@gmail.com">valleytoner@gmail.com</a>.</p>
+  </div>
+</main>

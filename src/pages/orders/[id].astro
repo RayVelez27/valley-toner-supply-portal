@@ -1,0 +1,55 @@
+---
+import Layout from "../../components/Layout.astro";
+import Icon from "../../components/Icon.astro";
+import OrderLines from "../../components/OrderLines.astro";
+import { getOrder } from "../../lib/orders";
+import { niceDate, statusLabel } from "../../lib/format";
+
+const user = Astro.locals.user!;
+const order = await getOrder(Number(Astro.params.id), user.customer_id!);
+if (!order) return Astro.rewrite("/404");
+const justPaid = Astro.url.searchParams.get("checkout") === "success";
+const a = order.ship_to ?? {};
+---
+<Layout title={`Order ${order.number}`} nav="orders">
+  {order.status === "pending_payment" && justPaid && <meta slot="head" http-equiv="refresh" content="3">}
+  <a class="back" href="/orders"><Icon name="arrow-left" size={14} /> All orders</a>
+
+  <section class="page-head" style="margin-top:16px">
+    <div>
+      <p class="eyebrow">Placed {niceDate(order.created_at)}{order.user_name && ` by ${order.user_name}`}</p>
+      <h1>Order {order.number}</h1>
+    </div>
+  </section>
+
+  {order.status === "pending_payment" && justPaid ? (
+    <div class="alert alert-info" role="status"><Icon name="clock" /> Confirming your payment with Stripe. This page updates automatically.</div>
+  ) : order.status === "pending_payment" ? (
+    <div class="alert alert-warn" role="status"><Icon name="alert" /> This order hasn't been paid. Add the items to your cart again to check out.</div>
+  ) : (order.status === "paid" || order.status === "fulfilled") && justPaid ? (
+    <div class="alert alert-ok" role="status" data-clear-cart><Icon name="check-circle" /> Thank you. Your payment went through and we've emailed your confirmation.</div>
+  ) : order.status === "expired" ? (
+    <div class="alert alert-warn" role="status"><Icon name="alert" /> Checkout wasn't completed, so this order was not placed.</div>
+  ) : null}
+
+  <div class="detail-grid">
+    <div class="panel">
+      <div class="panel-head"><h2>Items</h2></div>
+      <OrderLines order={order} />
+    </div>
+    <div class="panel">
+      <div class="panel-head"><h2>Details</h2></div>
+      <div class="panel-body">
+        <dl class="kv">
+          <div><dt>Status</dt><dd>{order.status === "paid" ? "Processing" : statusLabel(order.status)}</dd></div>
+          {order.paid_at && <div><dt>Paid</dt><dd>{niceDate(order.paid_at)} by card</dd></div>}
+          {order.po_number && <div><dt>PO number</dt><dd>{order.po_number}</dd></div>}
+          <div><dt>Ship to</dt><dd>{order.company_name}<br>
+            {a.line1 && <Fragment>{a.line1}<br></Fragment>}{a.line2 && <Fragment>{a.line2}<br></Fragment>}
+            {a.city && `${a.city}, ${a.state ?? ""} ${a.postal_code ?? ""}`}</dd></div>
+          {order.notes && <div><dt>Delivery notes</dt><dd>{order.notes}</dd></div>}
+        </dl>
+      </div>
+    </div>
+  </div>
+</Layout>

@@ -1,0 +1,61 @@
+---
+import Layout from "../components/Layout.astro";
+import LoginCard from "../components/LoginCard.astro";
+import Icon from "../components/Icon.astro";
+import { createLoginLink, findLoginUser, safeNext } from "../lib/auth";
+import { sendLoginLink } from "../lib/email";
+import { loginLimit } from "../lib/limits";
+
+const user = Astro.locals.user;
+let next = safeNext(Astro.url.searchParams.get("next"), "");
+let email = "";
+let error = "";
+let sent = false;
+
+if (Astro.request.method === "GET" && user) {
+  return Astro.redirect(user.role === "admin" ? "/admin" : "/", 303);
+}
+
+if (Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+  email = String(form.get("email") ?? "").trim().toLowerCase();
+  next = safeNext(String(form.get("next") ?? ""), "");
+  let ip = "?";
+  try {
+    ip = Astro.clientAddress;
+  } catch {
+    // Not available in every environment.
+  }
+  if (!(await loginLimit(`ip:${ip}`)) || !(await loginLimit(`email:${email}`))) {
+    Astro.response.status = 429;
+    error = "Too many sign-in attempts. Wait a few minutes and try again.";
+  } else {
+    const found = email ? await findLoginUser(email) : null;
+    if (found) {
+      let link = await createLoginLink(found.id);
+      if (next) link += `&next=${encodeURIComponent(next)}`;
+      try {
+        await sendLoginLink(found.email, found.name, link);
+      } catch (err) {
+        console.error("Could not send sign-in link", err);
+      }
+    }
+    // Same response either way, so the form can't be used to discover accounts.
+    sent = true;
+  }
+}
+---
+<Layout title={sent ? "Check your email" : "Sign in"} center>
+  {sent ? (
+    <main class="center-page">
+      <div class="auth-card">
+        <span class="big-icon"><Icon name="mail" size={36} /></span>
+        <h1>Check your email</h1>
+        <p>If <strong>{email}</strong> has portal access, a sign-in link is on its way. It expires in 15 minutes.</p>
+        <p class="help">Nothing after a few minutes? Check spam, or <a href="/login">try again</a>. Still stuck? Email <a href="mailto:valleytoner@gmail.com">valleytoner@gmail.com</a>.</p>
+      </div>
+    </main>
+  ) : (
+    <LoginCard error={error} email={email} next={next} />
+  )}
+</Layout>

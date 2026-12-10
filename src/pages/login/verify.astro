@@ -1,0 +1,50 @@
+---
+import Layout from "../../components/Layout.astro";
+import LoginCard from "../../components/LoginCard.astro";
+import Icon from "../../components/Icon.astro";
+import { consumeLoginToken, safeNext, setSession, tokenIsValid } from "../../lib/auth";
+
+const EXPIRED = "That sign-in link has expired or was already used. Request a new one below.";
+let token = "";
+let next = "";
+let error = "";
+
+if (Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+  token = String(form.get("token") ?? "");
+  next = String(form.get("next") ?? "");
+  const user = token ? await consumeLoginToken(token) : null;
+  if (user) {
+    const fallback = user.role === "admin" ? "/admin" : "/";
+    let dest = safeNext(next, fallback);
+    if (user.role === "customer" && dest.startsWith("/admin")) dest = fallback;
+    setSession(Astro.cookies, user.id);
+    return Astro.redirect(dest, 303);
+  }
+  error = EXPIRED;
+} else {
+  // Showing a button (instead of signing in on GET) stops email link scanners from using up the link.
+  token = Astro.url.searchParams.get("token") ?? "";
+  next = safeNext(Astro.url.searchParams.get("next"), "");
+  if (!token || !(await tokenIsValid(token))) error = EXPIRED;
+}
+if (error) Astro.response.status = 400;
+---
+<Layout title="Sign in" center>
+  {error ? (
+    <LoginCard error={error} />
+  ) : (
+    <main class="center-page">
+      <div class="auth-card">
+        <p class="eyebrow">Business Portal</p>
+        <h1>You're almost in</h1>
+        <p>Continue to sign in to the Valley Toner Supply portal on this device.</p>
+        <form method="post" action="/login/verify">
+          <input type="hidden" name="token" value={token}>
+          <input type="hidden" name="next" value={next}>
+          <button class="btn btn-dark btn-block" type="submit" autofocus><Icon name="arrow-right" /> Sign in</button>
+        </form>
+      </div>
+    </main>
+  )}
+</Layout>
