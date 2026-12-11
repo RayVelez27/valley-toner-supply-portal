@@ -1,5 +1,7 @@
 ---
 import Icon from "./Icon.astro";
+import { settings } from "../lib/config";
+import { TEST_ACCOUNTS } from "../lib/test-login";
 
 interface Props {
   error?: string;
@@ -22,6 +24,15 @@ const { error = "", email = "", next = "" } = Astro.props;
       </div>
       <button class="btn btn-dark btn-block" type="submit"><Icon name="mail" /> Email me a sign-in link</button>
     </form>
+    {settings.testLogin && (
+      <form method="post" action="/login/test" class="test-login">
+        <input type="hidden" name="next" value={next}>
+        <p class="eyebrow">Test sign-in (no email)</p>
+        <button class="btn btn-light btn-block" type="submit" name="role" value="admin"><Icon name="arrow-right" /> Sign in as test admin <span class="muted">({TEST_ACCOUNTS.admin})</span></button>
+        <button class="btn btn-light btn-block" type="submit" name="role" value="customer"><Icon name="arrow-right" /> Sign in as test customer <span class="muted">({TEST_ACCOUNTS.customer})</span></button>
+        <p class="help">Shown because TEST_LOGIN is on. Turn it off before launch.</p>
+      </form>
+    )}
     <p class="help">New to ordering online? Ask us to set up portal access at <a href="mailto:valleytoner@gmail.com">valleytoner@gmail.com</a>.</p>
   </div>
 </main>

@@ -49,6 +49,12 @@ export const settings = {
   mailFrom: env("MAIL_FROM", "Valley Toner Supply <orders@notifications.ecotonerusa.com>"),
   orderNotifyTo: env("ORDER_NOTIFY_TO", "valleytoner@gmail.com").split(",").map((s) => s.trim()).filter(Boolean),
 
+  /**
+   * TEST_LOGIN=true shows one-click "test admin" / "test customer" buttons on the sign-in page,
+   * skipping email. Only the two accounts in src/lib/test-login.ts can be used. Turn off before launch.
+   */
+  testLogin: env("TEST_LOGIN").toLowerCase() === "true",
+
   /** Decimal string, e.g. "0.0798". Kept as text so tax math stays exact. */
   taxRate: env("TAX_RATE", "0") || "0",
   shippingFlat: env("SHIPPING_FLAT", "0") || "0",

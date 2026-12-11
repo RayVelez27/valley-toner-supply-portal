@@ -10,7 +10,28 @@ import { join } from "node:path";
 import pg from "pg";
 import { settings } from "../src/lib/config";
 
+const DB_VARS = ["DATABASE_URL_UNPOOLED", "NETLIFY_DATABASE_URL_UNPOOLED", "DATABASE_URL", "NETLIFY_DATABASE_URL"];
+
+/** A readable reason, including connection errors (which can have an empty message) and the host tried. */
+function describe(err: unknown): string {
+  const e = err as { message?: string; code?: string; errors?: { message?: string; code?: string }[] };
+  const parts = [e?.message, e?.code, ...(e?.errors ?? []).map((x) => x.message)].filter(Boolean);
+  let host = "?";
+  try {
+    host = new URL(settings.migrationDatabaseUrl).host;
+  } catch {
+    // Not a URL.
+  }
+  return `${parts.join(" / ") || String(err)} (database host: ${host})`;
+}
+
 export async function migrate(): Promise<string[]> {
+  if (process.env.NETLIFY && !DB_VARS.some((name) => process.env[name]?.trim())) {
+    throw new Error(
+      "No database URL is set for this build. In Netlify, add DATABASE_URL and DATABASE_URL_UNPOOLED " +
+        "under Project configuration > Environment variables, with the Builds scope and this deploy context.",
+    );
+  }
   const dir = join(import.meta.dirname, "..", "migrations");
   const files = readdirSync(dir).filter((f) => f.endsWith(".sql")).sort();
   const client = new pg.Client({ connectionString: settings.migrationDatabaseUrl });
@@ -43,7 +64,7 @@ if (import.meta.filename === process.argv[1] || process.argv[1]?.endsWith("migra
   migrate()
     .then((applied) => console.log("Applied:", applied.length ? applied.join(", ") : "nothing (up to date)"))
     .catch((err) => {
-      console.error("Migration failed:", err.message);
+      console.error("Migration failed:", describe(err));
       process.exit(1);
     });
 }

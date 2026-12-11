@@ -273,3 +273,9 @@ dialog.drawer[open] { display: flex; flex-direction: column; animation: slide-in
   .avatar { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+/* One-click test sign-in (only when TEST_LOGIN=true) */
+.test-login { display: grid; gap: 8px; margin-top: 24px; padding-top: 20px; border-top: 1px dashed var(--vts-line); }
+.test-login .eyebrow { margin: 0 0 4px; }
+.test-login .btn .muted { font-weight: 400; font-size: 12px; }
+.test-login .help { margin-top: 4px; padding-top: 0; border-top: 0; }

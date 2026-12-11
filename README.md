@@ -57,6 +57,11 @@ npm run create-admin -- you@example.com "Your Name"
 npm run dev                   # http://localhost:4321
 ```
 
+**Test sign-in without email:** run `npm run create-test-users` and set `TEST_LOGIN=true` in `.env`. The
+sign-in page then shows **Sign in as test admin** (`test-admin@example.com`) and **Sign in as test
+customer** (`test-customer@example.com`, attached to the demo customer). Only those two accounts can
+sign in this way. Leave `TEST_LOGIN` unset in production.
+
 Open the link `seed-demo` printed to sign in as the demo customer. For yourself, run
 `npm run login-link -- you@example.com`. Without `RESEND_API_KEY`, every email (including sign-in
 links) is printed in the terminal.

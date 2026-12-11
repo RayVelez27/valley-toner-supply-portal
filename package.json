@@ -11,7 +11,8 @@
     "migrate": "tsx scripts/migrate.ts",
     "create-admin": "tsx scripts/create-admin.ts",
     "login-link": "tsx scripts/login-link.ts",
-    "seed-demo": "tsx scripts/seed-demo.ts"
+    "seed-demo": "tsx scripts/seed-demo.ts",
+    "create-test-users": "tsx scripts/create-test-users.ts"
   },
   "dependencies": {
     "@astrojs/netlify": "^8.2.14",
