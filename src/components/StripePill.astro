@@ -1,0 +1,16 @@
+---
+import Icon from "./Icon.astro";
+
+interface Props {
+  status: string;
+  error?: string | null;
+  active?: boolean;
+  hasStripeId?: boolean;
+}
+const { status, error, active = true, hasStripeId = true } = Astro.props;
+---
+{!active && !hasStripeId ? <span class="muted" title="Archived products are only created in Stripe once restored">Not in Stripe</span>
+  : status === "synced" ? <span class="pill pill-green"><Icon name="check" size={12} /> In sync</span>
+  : status === "failed" ? <span class="pill pill-red" title={error ?? undefined}><Icon name="alert" size={12} /> Failed</span>
+  : status === "syncing" ? <span class="pill pill-yellow"><Icon name="refresh" size={12} /> Syncing</span>
+  : <span class="pill pill-yellow" title={error ? `Retrying. Last error: ${error}` : undefined}><Icon name="clock" size={12} /> {error ? "Retrying" : "Pending"}</span>}

@@ -1,0 +1,58 @@
+---
+import Layout from "../../../../components/Layout.astro";
+import Icon from "../../../../components/Icon.astro";
+import CustomerFields from "../../../../components/CustomerFields.astro";
+import { one } from "../../../../lib/db";
+import { parseCustomerForm, type CustomerInput, type FieldErrors } from "../../../../lib/customers";
+import { updateStripeCustomer } from "../../../../lib/stripe";
+
+const id = Number(Astro.params.id);
+const customer = Number.isSafeInteger(id) ? await one("select * from customers where id = $1", [id]) : null;
+if (!customer) return Astro.rewrite("/404");
+
+let values: CustomerInput = {
+  company_name: customer.company_name,
+  billing_email: customer.billing_email ?? "",
+  ship_to: customer.ship_to ?? {},
+  active: customer.active,
+};
+let errors: FieldErrors = {};
+
+if (Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+  ({ values, errors } = parseCustomerForm(form));
+  if (!Object.keys(errors).length) {
+    await one(
+      `update customers set company_name = $1, billing_email = nullif($2, ''), ship_to = $3, active = $4, updated_at = now()
+       where id = $5 returning id`,
+      [values.company_name, values.billing_email, JSON.stringify(values.ship_to), values.active, id],
+    );
+    if (customer.stripe_customer_id) {
+      await updateStripeCustomer(customer.stripe_customer_id, values.company_name, values.billing_email || null);
+    }
+    return Astro.redirect(`/admin/customers/${id}?ok=customer_saved`, 303);
+  }
+  Astro.response.status = 400;
+}
+---
+<Layout title={`Edit ${customer.company_name}`} nav="customers">
+  <a class="back" href={`/admin/customers/${id}`}><Icon name="arrow-left" size={14} /> {customer.company_name}</a>
+  <section class="page-head" style="margin-top:16px">
+    <div>
+      <p class="eyebrow">Edit customer</p>
+      <h1>{customer.company_name}</h1>
+    </div>
+  </section>
+
+  {Object.keys(errors).length > 0 && <div class="alert alert-error" role="alert"><Icon name="alert" /> Fix the highlighted fields and save again.</div>}
+
+  <form method="post" class="panel" style="max-width:720px">
+    <div class="panel-body form-grid">
+      <CustomerFields values={values} errors={errors} />
+      <div class="actions">
+        <button class="btn btn-dark" type="submit"><Icon name="check" /> Save customer</button>
+        <a class="btn btn-light" href={`/admin/customers/${id}`}>Cancel</a>
+      </div>
+    </div>
+  </form>
+</Layout>

@@ -6,6 +6,9 @@ import { all, one } from "../../../lib/db";
 import { niceDate } from "../../../lib/format";
 import { orderNumber } from "../../../lib/money";
 import { status } from "../../../lib/qbo";
+import { settings } from "../../../lib/config";
+
+if (!settings.qboEnabled) return Astro.rewrite("/admin/quickbooks-coming-soon");
 
 const error = Astro.url.searchParams.get("error") ?? "";
 const qbo = await status();

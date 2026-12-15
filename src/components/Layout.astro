@@ -1,6 +1,7 @@
 ---
 import Icon from "./Icon.astro";
 import { MESSAGES, initials } from "../lib/format";
+import { settings } from "../lib/config";
 
 interface Props {
   title?: string;
@@ -12,6 +13,7 @@ const { title = "Business Portal", nav, center = false } = Astro.props;
 const user = Astro.locals.user;
 const isCustomer = user?.role === "customer";
 const isAdmin = user?.role === "admin";
+const qboEnabled = settings.qboEnabled;
 const flash = MESSAGES[Astro.url.searchParams.get("ok") ?? ""];
 const v = __ASSET_V__;
 const current = (name: string) => (nav === name ? "page" : undefined);
@@ -44,7 +46,12 @@ const current = (name: string) => (nav === name ? "page" : undefined);
               <Fragment>
                 <a href="/admin/orders" aria-current={current("orders")}>Orders</a>
                 <a href="/admin/customers" aria-current={current("customers")}>Customers</a>
-                <a href="/admin/qbo" aria-current={current("qbo")}>QuickBooks</a>
+                <a href="/admin/products" aria-current={current("products")}>Products</a>
+                {qboEnabled ? (
+                  <a href="/admin/qbo" aria-current={current("qbo")}>QuickBooks</a>
+                ) : (
+                  <a class="nav-soon" href="/admin/qbo" aria-current={current("qbo")}>QuickBooks <span class="soon-badge">Soon</span></a>
+                )}
               </Fragment>
             ) : (
               <Fragment>

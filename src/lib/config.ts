@@ -38,6 +38,8 @@ export const settings = {
   stripeSecretKey: env("STRIPE_SECRET_KEY"),
   stripeWebhookSecret: env("STRIPE_WEBHOOK_SECRET"),
 
+  /** QuickBooks is "coming soon": everything QuickBooks stays off until QBO_ENABLED=true. */
+  qboFlag: env("QBO_ENABLED").toLowerCase() === "true",
   qboClientId: env("QBO_CLIENT_ID"),
   qboClientSecret: env("QBO_CLIENT_SECRET"),
   qboEnv: env("QBO_ENV", "sandbox"),
@@ -68,6 +70,10 @@ export const settings = {
   },
   get qboConfigured(): boolean {
     return Boolean(this.qboClientId && this.qboClientSecret && this.tokenEncryptionKey);
+  },
+  /** QuickBooks features are switched on and have the keys they need. */
+  get qboEnabled(): boolean {
+    return this.qboFlag && this.qboConfigured;
   },
   get stripeConfigured(): boolean {
     return Boolean(this.stripeSecretKey);

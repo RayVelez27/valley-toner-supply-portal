@@ -6,6 +6,9 @@ import SyncPill from "../../../components/SyncPill.astro";
 import { all, one } from "../../../lib/db";
 import { niceDate, usd } from "../../../lib/format";
 import { orderNumber } from "../../../lib/money";
+import { settings } from "../../../lib/config";
+
+const qbo = settings.qboEnabled;
 
 const status = Astro.url.searchParams.get("status") ?? "open";
 const q = (Astro.url.searchParams.get("q") ?? "").trim();
@@ -35,7 +38,8 @@ const counts = (await one(
     "count(*) filter (where qbo_sync_status = 'failed') as sync_failed from orders",
 ))!;
 const chips: Array<[string, string]> = [
-  ["open", "To fulfill"], ["sync_failed", "Sync failed"], ["fulfilled", "Fulfilled"], ["pending_payment", "Awaiting payment"], ["all", "All"],
+  ["open", "To fulfill"], ...(qbo ? [["sync_failed", "Sync failed"] as [string, string]] : []),
+  ["fulfilled", "Fulfilled"], ["pending_payment", "Awaiting payment"], ["all", "All"],
 ];
 ---
 <Layout title="Orders" nav="orders">
@@ -67,7 +71,7 @@ const chips: Array<[string, string]> = [
   {rows.length ? (
     <div class="panel"><div class="table-wrap">
       <table class="data">
-        <thead><tr><th>Order</th><th>Customer</th><th>Placed</th><th>Status</th><th>QuickBooks</th><th class="num">Items</th><th class="num">Total</th></tr></thead>
+        <thead><tr><th>Order</th><th>Customer</th><th>Placed</th><th>Status</th>{qbo && <th>QuickBooks</th>}<th class="num">Items</th><th class="num">Total</th></tr></thead>
         <tbody>
           {rows.map((o) => (
             <tr>
@@ -75,7 +79,7 @@ const chips: Array<[string, string]> = [
               <td>{o.company_name}</td>
               <td class="muted">{niceDate(o.created_at)}</td>
               <td><StatusPill status={o.status} /></td>
-              <td><SyncPill status={o.qbo_sync_status} attempts={o.qbo_sync_attempts} /></td>
+              {qbo && <td><SyncPill status={o.qbo_sync_status} attempts={o.qbo_sync_attempts} /></td>}
               <td class="num">{o.line_count}</td>
               <td class="num"><strong>{usd(o.total)}</strong></td>
             </tr>

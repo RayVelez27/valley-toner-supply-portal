@@ -29,7 +29,7 @@ export interface CatalogItem {
   usual_qty: number;
 }
 
-/** Products this customer has bought before or has a negotiated price for. */
+/** Products this customer is assigned, has a negotiated price for, or has bought before. */
 export async function catalog(customerId: number): Promise<CatalogItem[]> {
   const rows = await all(
     `with hist as (
@@ -48,7 +48,8 @@ export async function catalog(customerId: number): Promise<CatalogItem[]> {
      from products p
      left join customer_prices cp on cp.product_id = p.id and cp.customer_id = $1
      left join hist h on h.product_id = p.id
-     where p.active and (h.product_id is not null or cp.product_id is not null)
+     where p.active and (h.product_id is not null or cp.product_id is not null
+       or exists (select 1 from customer_products a where a.customer_id = $1 and a.product_id = p.id))
      order by h.last_date desc nulls last, p.name`,
     [customerId],
   );
@@ -72,7 +73,11 @@ async function priced(customerId: number, productIds: number[]): Promise<Map<num
     `select p.id, p.sku, p.name, p.list_price, cp.unit_price as contract_price
      from products p
      left join customer_prices cp on cp.product_id = p.id and cp.customer_id = $1
-     where p.active and p.id = any($2::bigint[])`,
+     where p.active and p.id = any($2::bigint[])
+       -- Same rule as catalog(): only products this customer can see can be ordered.
+       and (cp.product_id is not null
+         or exists (select 1 from customer_products a where a.customer_id = $1 and a.product_id = p.id)
+         or exists (select 1 from customer_purchases h where h.customer_id = $1 and h.product_id = p.id))`,
     [customerId, productIds],
   );
   return new Map(

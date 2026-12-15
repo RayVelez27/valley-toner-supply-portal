@@ -1,9 +1,12 @@
 # Valley Toner Supply: Customer Reorder Portal (Netlify)
 
 The Valley Toner Supply reorder portal, rebuilt from the original Python app to run entirely on **Netlify**.
-Customers sign in with an emailed link, see what they've bought before at their own pricing,
-reorder, pay through Stripe Checkout, and every paid order is recorded in QuickBooks Online as a
-Sales Receipt.
+Customers sign in with an emailed link, see the products assigned to them at their own pricing,
+reorder, and pay through Stripe Checkout. Admins create customers and products in the portal, and
+every product and price is kept in step with Stripe automatically.
+
+**QuickBooks is "coming soon".** It's off unless `QBO_ENABLED=true` (with its keys set). While off,
+its pages show a placeholder, paid orders carry no QuickBooks status, and nothing waits on it.
 
 ## Stack
 
@@ -15,7 +18,8 @@ Sales Receipt.
 | Database | Postgres via `pg` (Neon / Netlify DB in production, any Postgres locally) |
 | Login | Email magic link (Resend) + signed httpOnly session cookie |
 | Payments | Stripe Checkout (hosted) + webhook |
-| Accounting | QuickBooks Online REST API (OAuth2, Change Data Capture, SalesReceipt) |
+| Catalog sync | Portal products and prices mirrored to Stripe Products and Prices |
+| Accounting | QuickBooks Online REST API (OAuth2, Change Data Capture, SalesReceipt). Coming soon: off unless `QBO_ENABLED=true` |
 
 ## Layout
 
@@ -30,6 +34,9 @@ src/
     limits.ts         rate limits and locks stored in Postgres (functions share no memory)
     orders.ts         catalog, order history, order creation (always scoped by customer)
     stripe.ts         Checkout Session + webhook handling
+    stripe-catalog.ts portal products/prices -> Stripe Products/Prices, with retries (unit tested)
+    products.ts       product form parsing, saves with change history, customer assignment
+    customers.ts      customer form parsing
     qbo.ts            QuickBooks OAuth, resumable import, change polling, SalesReceipt push
     sync.ts           one sync cycle + post-payment work
     email.ts          Resend emails (printed to the terminal when there's no API key)
@@ -39,7 +46,7 @@ netlify/functions/
   qbo-sync.mts        scheduled sync every 10 minutes
 migrations/           numbered .sql files, applied on every production deploy
 scripts/              migrate, create-admin, login-link, seed-demo
-tests/                Vitest unit tests (pricing, cart, QuickBooks payloads)
+tests/                Vitest unit tests (pricing, cart, Stripe catalog sync, forms, QuickBooks payloads)
 ```
 
 ## Run it locally
@@ -95,11 +102,37 @@ stripe listen --forward-to localhost:4321/webhooks/stripe   # Stripe webhooks lo
    developer portal. Start with `QBO_ENV=sandbox`.
 8. **Resend:** verify the sending domain and set `RESEND_API_KEY` / `MAIL_FROM`.
 9. Create an admin once from your machine, pointed at the production database:
-   `npm run create-admin -- you@example.com "Your Name"`. Sign in, open **QuickBooks → Connect →
-   Run full import**, then add customer logins.
+   `npm run create-admin -- you@example.com "Your Name"`. Sign in, add customers and products, and
+   assign products to customers. (Once QuickBooks is switched on: **QuickBooks → Connect → Run full
+   import**.)
+10. **Stripe key permissions:** a restricted key (`rk_...`) needs Write access to Customers,
+   Checkout Sessions, **Products** and **Prices**.
 
 **Deploy previews** use the same environment variables as production unless you scope them. Point
 previews at a separate Neon branch and Stripe test keys before relying on them.
+
+## Products and Stripe
+
+- **Admin → Products** creates and edits products (name, SKU, description, list price, OEM
+  equivalent, color, page yield). **Archive** instead of delete: Stripe can't delete a Product that
+  has Prices, and past orders reference it.
+- **Assigning:** on a product's page, add the customers who can order it, optionally at their own
+  price (blank = list price). The customer's **Products & prices** page does the same from the
+  customer's side. Customers see, and can check out, only products that are assigned to them, have
+  their own price, or that they've bought before.
+- **Stripe mirror** (`src/lib/stripe-catalog.ts`): each product is a Stripe Product; the list price is
+  its default Price (lookup key `vts_p{id}_list`); each customer price is another Price on it
+  (`vts_p{id}_c{customer}`). A price change creates a new Price, makes it the default, then archives
+  the old one. Edits to Stripe objects in the Stripe Dashboard are overwritten by the next portal edit.
+- **How it syncs:** database triggers (`migrations/003_portal_catalog_stripe.sql`) mark a product
+  pending on any relevant change. The admin page pushes it right away; failures retry from the
+  10-minute job with backoff, and after 5 failures the admin gets an email and a **Sync to Stripe
+  now** button. Portal edits never wait on Stripe.
+- **Checkout** charges the portal's price. It points at the Stripe Price when that Price has exactly
+  the same amount, and otherwise sends the amount inline, so a pending sync never blocks or
+  overcharges anyone.
+- **Test vs live:** Stripe ids from one mode don't exist in the other. If the key changes mode, the
+  next sync of each product creates it fresh in the new mode.
 
 ## How it differs from the Python version
 

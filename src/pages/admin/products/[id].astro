@@ -1,0 +1,210 @@
+---
+import Layout from "../../../components/Layout.astro";
+import Icon from "../../../components/Icon.astro";
+import ProductFields from "../../../components/ProductFields.astro";
+import StripePill from "../../../components/StripePill.astro";
+import { all, one } from "../../../lib/db";
+import { niceDate, usd } from "../../../lib/format";
+import { fromCents, toCents } from "../../../lib/money";
+import { settings } from "../../../lib/config";
+import {
+  ConflictError, editVersion, parseProductForm, skuTaken, updateProduct, type FieldErrors, type ProductInput,
+} from "../../../lib/products";
+import { stripeDashboardUrl, syncProductSoon } from "../../../lib/stripe-catalog";
+
+const id = Number(Astro.params.id);
+const load = () => (Number.isSafeInteger(id) ? one("select * from products where id = $1", [id]) : Promise.resolve(null));
+const product = await load();
+if (!product) return Astro.rewrite("/404");
+const admin = Astro.locals.user!;
+
+const two = (v: string | null) => (v === null || v === undefined ? "" : fromCents(toCents(v)));
+let values: ProductInput = {
+  name: product.name, sku: product.sku, description: product.description, list_price: two(product.list_price),
+  oem_equivalent: product.oem_equivalent, color: product.color, yield_pages: product.yield_pages, active: product.active,
+};
+let version = editVersion(product.updated_at);
+let errors: FieldErrors = {};
+let conflict = "";
+const pageError = Astro.url.searchParams.get("error") ?? "";
+
+if (Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+  ({ values, errors } = parseProductForm(form));
+  version = String(form.get("version") ?? "");
+  if (!errors.sku && values.active && (await skuTaken(values.sku, id))) errors.sku = "Another active product already uses this SKU.";
+  if (!Object.keys(errors).length) {
+    try {
+      const changed = await updateProduct(id, version, values, admin.id);
+      if (changed) await syncProductSoon(id);
+      return Astro.redirect(`/admin/products/${id}?ok=${changed ? "product_saved" : "no_changes"}`, 303);
+    } catch (err) {
+      if (!(err instanceof ConflictError)) throw err;
+      conflict = err.message;
+    }
+  }
+  Astro.response.status = conflict ? 409 : 400;
+}
+
+const current = (await load())!;
+const customers = await all(
+  `select c.id, c.company_name, c.active, cp.unit_price, cp.stripe_price_id, cp.stripe_price_cents,
+     (a.customer_id is not null) as assigned
+   from customers c
+   left join customer_products a on a.customer_id = c.id and a.product_id = $1
+   left join customer_prices cp on cp.customer_id = c.id and cp.product_id = $1
+   where a.customer_id is not null or cp.customer_id is not null
+   order by c.company_name`,
+  [id],
+);
+const available = await all(
+  `select c.id, c.company_name from customers c
+   where c.active
+     and not exists (select 1 from customer_products a where a.customer_id = c.id and a.product_id = $1)
+     and not exists (select 1 from customer_prices cp where cp.customer_id = c.id and cp.product_id = $1)
+   order by c.company_name limit 1000`,
+  [id],
+);
+const history = await all(
+  `select h.*, u.name as user_name, u.email as user_email from product_changes h
+   left join users u on u.id = h.user_id where h.product_id = $1 order by h.created_at desc, h.id desc limit 30`,
+  [id],
+);
+const listSynced = current.stripe_price_cents !== null && current.stripe_price_cents === toCents(current.list_price);
+---
+<Layout title={current.name} nav="products">
+  <a class="back" href="/admin/products"><Icon name="arrow-left" size={14} /> All products</a>
+  <section class="page-head" style="margin-top:16px">
+    <div>
+      <p class="eyebrow">Product{current.sku && <Fragment> &middot; {current.sku}</Fragment>}{!current.active && <Fragment> &middot; <span class="pill pill-grey">Archived</span></Fragment>}</p>
+      <h1>{current.name}</h1>
+      <p class="lead">List price {usd(current.list_price)} &middot; {customers.length} customer{customers.length === 1 ? "" : "s"}</p>
+    </div>
+    <div class="actions">
+      <form method="post" action={`/admin/products/${id}/archive`}>
+        <input type="hidden" name="active" value={current.active ? "0" : "1"}>
+        {current.active
+          ? <button class="btn btn-danger" type="submit">Archive</button>
+          : <button class="btn btn-light" type="submit"><Icon name="refresh" /> Restore</button>}
+      </form>
+    </div>
+  </section>
+
+  {Astro.url.searchParams.get("ok") === "product_created" && (
+    <div class="alert alert-info" role="status"><Icon name="arrow-right" /> Next: assign it to the customers who should see it, below.</div>
+  )}
+  {conflict && <div class="alert alert-error" role="alert"><Icon name="alert" /> {conflict} <a href={`/admin/products/${id}`}>Reload</a></div>}
+  {pageError && <div class="alert alert-error" role="alert"><Icon name="alert" /> {pageError}</div>}
+  {Object.keys(errors).length > 0 && <div class="alert alert-error" role="alert"><Icon name="alert" /> Fix the highlighted fields and save again.</div>}
+  {current.stripe_sync_status === "failed" && (
+    <div class="alert alert-error" role="alert"><Icon name="alert" /> Stripe couldn't be updated: {current.stripe_sync_error}</div>
+  )}
+
+  <div class="detail-grid">
+    <form method="post" class="panel">
+      <div class="panel-head"><h2>Details</h2></div>
+      <div class="panel-body form-grid">
+        <input type="hidden" name="version" value={version}>
+        <ProductFields values={values} errors={errors} />
+        <div class="actions"><button class="btn btn-dark" type="submit"><Icon name="check" /> Save changes</button></div>
+      </div>
+    </form>
+
+    <div class="panel">
+      <div class="panel-head"><h2>Stripe</h2><StripePill status={current.stripe_sync_status} error={current.stripe_sync_error} active={current.active} hasStripeId={Boolean(current.stripe_product_id)} /></div>
+      <div class="panel-body">
+        {!settings.stripeConfigured ? (
+          <p class="muted">STRIPE_SECRET_KEY isn't set. This product will be copied to Stripe once it is.</p>
+        ) : (
+          <Fragment>
+            <dl class="kv">
+              <div><dt>Stripe product</dt><dd>{current.stripe_product_id
+                ? <a href={stripeDashboardUrl(`products/${current.stripe_product_id}`)} target="_blank" rel="noopener">{current.stripe_product_id}</a>
+                : <span class="muted">Not created yet</span>}</dd></div>
+              <div><dt>Default price</dt><dd>{current.stripe_price_id
+                ? <Fragment>{current.stripe_price_cents !== null ? usd(fromCents(current.stripe_price_cents)) : "-"} <small class="muted">{current.stripe_price_id}</small>{!listSynced && current.active && <Fragment><br><small class="muted">Updating to {usd(current.list_price)}</small></Fragment>}</Fragment>
+                : <span class="muted">-</span>}</dd></div>
+              <div><dt>Last synced</dt><dd>{current.stripe_synced_at ? niceDate(current.stripe_synced_at) : "Never"}</dd></div>
+              {current.stripe_sync_attempts > 0 && current.stripe_sync_status !== "failed" && (
+                <div><dt>Retrying</dt><dd>Attempt {current.stripe_sync_attempts + 1}{current.stripe_next_attempt_at && <Fragment> after {new Date(current.stripe_next_attempt_at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "America/Los_Angeles" })}</Fragment>}<br><small class="muted">{current.stripe_sync_error}</small></dd></div>
+              )}
+            </dl>
+            {current.stripe_sync_status !== "synced" && (
+              <form method="post" action={`/admin/products/${id}/retry-sync`} style="margin-top:20px">
+                <button class="btn btn-light btn-sm" type="submit"><Icon name="refresh" size={14} /> Sync to Stripe now</button>
+              </form>
+            )}
+          </Fragment>
+        )}
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-head"><h2>Customers</h2><span class="muted" style="font-size:13px">Only these customers see this product (plus anyone who bought it before).</span></div>
+    {customers.length > 0 && (
+      <form method="post" action={`/admin/products/${id}/customers`}>
+        <!-- Pressing Enter in a price box saves (the first submit button is the form's default). -->
+        <button type="submit" name="action" value="save" tabindex="-1" aria-hidden="true" style="position:absolute;left:-9999px">Save</button>
+        <div class="table-wrap"><table class="data">
+          <thead><tr><th>Customer</th><th class="num">Their price</th><th>Stripe price</th><th></th></tr></thead>
+          <tbody>
+            {customers.map((c) => (
+              <tr>
+                <td><a class="row-link" href={`/admin/customers/${c.id}`}>{c.company_name}</a>{!c.active && <Fragment> <span class="pill pill-grey">Inactive</span></Fragment>}</td>
+                <td class="num"><input class="price-input" name={`price_${c.id}`} inputmode="decimal" placeholder={two(current.list_price)}
+                  value={c.unit_price !== null ? two(c.unit_price) : ""} aria-label={`Price for ${c.company_name}`}></td>
+                <td class="muted" style="font-size:12px">{c.unit_price === null ? "Uses list price"
+                  : c.stripe_price_id && c.stripe_price_cents === toCents(c.unit_price) ? c.stripe_price_id : "Pending"}</td>
+                <td class="num"><button class="btn btn-light btn-sm" type="submit" name="remove" value={c.id} formnovalidate>Remove</button></td>
+              </tr>
+            ))}
+          </tbody>
+        </table></div>
+        <div class="panel-body actions" style="justify-content:space-between;border-top:1px solid var(--vts-line)">
+          <small class="muted">Leave a price blank to charge the list price ({usd(current.list_price)}).</small>
+          <button class="btn btn-dark" type="submit" name="action" value="save"><Icon name="check" /> Save prices</button>
+        </div>
+      </form>
+    )}
+    <form method="post" action={`/admin/products/${id}/customers`} class="panel-body inline-form" style={customers.length ? "border-top:1px solid var(--vts-line)" : ""}>
+      <input type="hidden" name="action" value="add">
+      {available.length ? (
+        <Fragment>
+          <div class="field" style="flex:1;min-width:220px">
+            <label for="customer_id">Add a customer</label>
+            <select id="customer_id" name="customer_id" required>
+              <option value="">Choose a customer</option>
+              {available.map((c) => <option value={c.id}>{c.company_name}</option>)}
+            </select>
+          </div>
+          <div class="field">
+            <label for="add_price">Their price <small>blank = list price</small></label>
+            <input id="add_price" class="price-input" name="price" inputmode="decimal" placeholder={two(current.list_price)}>
+          </div>
+          <button class="btn btn-dark" type="submit"><Icon name="plus" /> Assign</button>
+        </Fragment>
+      ) : (
+        <p class="muted">Every active customer already has this product. <a href="/admin/customers/new">Add a customer</a></p>
+      )}
+    </form>
+  </div>
+
+  <div class="panel">
+    <div class="panel-head"><h2>History</h2></div>
+    {history.length ? (
+      <ul class="history">
+        {history.map((h) => (
+          <li>
+            {Object.entries(h.changes as Record<string, [string, string]>).map(([field, [from, to]]) => (
+              <div><strong>{field}</strong>{from && to ? <Fragment>: {from} &rarr; {to}</Fragment> : to ? <Fragment>: {to}</Fragment> : null}</div>
+            ))}
+            <small>{niceDate(h.created_at)} &middot; {h.user_name || h.user_email || "System"}</small>
+          </li>
+        ))}
+      </ul>
+    ) : (
+      <div class="panel-body muted">No changes recorded yet.</div>
+    )}
+  </div>
+</Layout>
