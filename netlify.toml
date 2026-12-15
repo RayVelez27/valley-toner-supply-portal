@@ -6,6 +6,9 @@
 
 [build.environment]
   NODE_VERSION = "22"
+  # These two are public (the support email is printed in the site footer), so Netlify's secrets
+  # scan must not fail the build when it finds their values in the code.
+  SECRETS_SCAN_OMIT_KEYS = "MAIL_FROM,ORDER_NOTIFY_TO"
 
 # Only production deploys touch the production database schema.
 [context.production]
