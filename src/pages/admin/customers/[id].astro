@@ -6,6 +6,9 @@ import SyncPill from "../../../components/SyncPill.astro";
 import { all, one } from "../../../lib/db";
 import { niceDate, usd } from "../../../lib/format";
 import { orderNumber } from "../../../lib/money";
+import { settings } from "../../../lib/config";
+
+const qbo = settings.qboEnabled;
 
 const id = Number(Astro.params.id);
 const customer = Number.isSafeInteger(id) ? await one("select * from customers where id = $1", [id]) : null;
@@ -23,13 +26,16 @@ const shipTo = customer.ship_to ?? {};
     <div>
       <p class="eyebrow">Customer{customer.qbo_customer_id && <Fragment> &middot; QuickBooks #{customer.qbo_customer_id}</Fragment>}</p>
       <h1>{customer.company_name}</h1>
-      <p class="lead">{customer.billing_email || "No billing email in QuickBooks"}{shipTo.city && <Fragment> &middot; {shipTo.city}, {shipTo.state}</Fragment>}</p>
+      <p class="lead">{customer.billing_email || "No billing email"}{shipTo.city && <Fragment> &middot; {shipTo.city}, {shipTo.state}</Fragment>}</p>
     </div>
-    <a class="btn btn-dark" href={`/admin/customers/${customer.id}/prices`}><Icon name="tag" /> Edit prices</a>
+    <div class="actions">
+      <a class="btn btn-light" href={`/admin/customers/${customer.id}/edit`}>Edit details</a>
+      <a class="btn btn-dark" href={`/admin/customers/${customer.id}/prices`}><Icon name="tag" /> Products &amp; prices</a>
+    </div>
   </section>
 
   {!customer.active && (
-    <div class="alert alert-warn"><Icon name="alert" /> This customer is inactive in QuickBooks, so their users can't sign in.</div>
+    <div class="alert alert-warn"><Icon name="alert" /> This customer is inactive, so their users can't sign in.</div>
   )}
 
   <div class="detail-grid">
@@ -74,11 +80,11 @@ const shipTo = customer.ship_to ?? {};
     <div class="panel">
       <div class="panel-head"><h2>Recent portal orders</h2></div>
       <div class="table-wrap"><table class="data">
-        <thead><tr><th>Order</th><th>Placed</th><th>Status</th><th>QuickBooks</th><th class="num">Total</th></tr></thead>
+        <thead><tr><th>Order</th><th>Placed</th><th>Status</th>{qbo && <th>QuickBooks</th>}<th class="num">Total</th></tr></thead>
         <tbody>
           {recent.map((o) => (
             <tr><td><a class="row-link" href={`/admin/orders/${o.id}`}>{orderNumber(o.id)}</a></td><td class="muted">{niceDate(o.created_at)}</td>
-              <td><StatusPill status={o.status} /></td><td><SyncPill status={o.qbo_sync_status} attempts={o.qbo_sync_attempts} /></td><td class="num">{usd(o.total)}</td></tr>
+              <td><StatusPill status={o.status} /></td>{qbo && <td><SyncPill status={o.qbo_sync_status} attempts={o.qbo_sync_attempts} /></td>}<td class="num">{usd(o.total)}</td></tr>
           ))}
         </tbody>
       </table></div>

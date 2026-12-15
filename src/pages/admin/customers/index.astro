@@ -3,14 +3,17 @@ import Layout from "../../../components/Layout.astro";
 import Icon from "../../../components/Icon.astro";
 import { all } from "../../../lib/db";
 import { niceDate } from "../../../lib/format";
+import { settings } from "../../../lib/config";
 
 const q = (Astro.url.searchParams.get("q") ?? "").trim();
-const show = Astro.url.searchParams.get("show") ?? "portal";
+// Imported QuickBooks customer lists are long, so default to those with logins; otherwise show everyone.
+const show = Astro.url.searchParams.get("show") ?? (settings.qboEnabled ? "portal" : "all");
 const portalOnly = show === "portal" && !q;
 const rows = await all(
   `select c.*,
      (select count(*) from users u where u.customer_id = c.id and u.active) as user_count,
      (select count(*) from customer_prices p where p.customer_id = c.id) as price_count,
+     (select count(*) from customer_products a where a.customer_id = c.id) as assigned_count,
      (select max(paid_at) from orders o where o.customer_id = c.id) as last_portal_order
    from customers c
    where c.company_name ilike $1
@@ -25,8 +28,9 @@ const rows = await all(
     <div>
       <p class="eyebrow">Admin</p>
       <h1>Customers</h1>
-      <p class="lead">Customers come from QuickBooks. Give a business portal access by adding a login, then review their prices.</p>
+      <p class="lead">Add a business, give it portal access with a login, then assign the products it can order and its prices.</p>
     </div>
+    <a class="btn btn-dark" href="/admin/customers/new"><Icon name="plus" /> New customer</a>
   </section>
 
   <div class="toolbar">
@@ -44,13 +48,14 @@ const rows = await all(
   {rows.length ? (
     <div class="panel"><div class="table-wrap">
       <table class="data">
-        <thead><tr><th>Company</th><th>Billing email</th><th class="num">Logins</th><th class="num">Custom prices</th><th>Last portal order</th><th></th></tr></thead>
+        <thead><tr><th>Company</th><th>Billing email</th><th class="num">Logins</th><th class="num">Products</th><th class="num">Custom prices</th><th>Last portal order</th><th></th></tr></thead>
         <tbody>
           {rows.map((c) => (
             <tr>
               <td><a class="row-link" href={`/admin/customers/${c.id}`}>{c.company_name}</a>{!c.active && <Fragment> <span class="pill pill-grey">Inactive</span></Fragment>}</td>
               <td class="muted">{c.billing_email || "-"}</td>
               <td class="num">{c.user_count}</td>
+              <td class="num">{c.assigned_count}</td>
               <td class="num">{c.price_count}</td>
               <td class="muted">{niceDate(c.last_portal_order)}</td>
               <td class="num"><a class="btn btn-light btn-sm" href={`/admin/customers/${c.id}/prices`}>Prices</a></td>
@@ -64,7 +69,7 @@ const rows = await all(
       <strong>{portalOnly ? "No customers have portal access yet" : "No customers found"}</strong>
       {portalOnly
         ? <p>Open <a href="?show=all">all customers</a> and add a login to get started.</p>
-        : <p>Import customers from <a href="/admin/qbo">QuickBooks</a> first.</p>}
+        : <p><a href="/admin/customers/new">Add your first customer</a> to get started.</p>}
     </div>
   )}
 </Layout>

@@ -1,0 +1,53 @@
+---
+import { COLORS, type FieldErrors, type ProductInput } from "../lib/products";
+
+interface Props {
+  values: ProductInput;
+  errors: FieldErrors;
+}
+const { values, errors } = Astro.props;
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+---
+<div class="field">
+  <label for="name">Product name</label>
+  <input id="name" name="name" required maxlength="250" value={values.name} autocomplete="off">
+  {errors.name && <span class="field-error">{errors.name}</span>}
+</div>
+<div class="field-row">
+  <div class="field">
+    <label for="list_price">List price <small>USD, what customers pay unless they have their own price</small></label>
+    <input id="list_price" name="list_price" required inputmode="decimal" placeholder="49.95" value={values.list_price} autocomplete="off">
+    {errors.list_price && <span class="field-error">{errors.list_price}</span>}
+  </div>
+  <div class="field">
+    <label for="sku">SKU <small>optional</small></label>
+    <input id="sku" name="sku" maxlength="60" value={values.sku} autocomplete="off">
+    {errors.sku && <span class="field-error">{errors.sku}</span>}
+  </div>
+</div>
+<div class="field">
+  <label for="description">Description <small>optional, shown to customers and in Stripe</small></label>
+  <textarea id="description" name="description" maxlength="2000" rows="3">{values.description}</textarea>
+</div>
+<div class="field-row">
+  <div class="field">
+    <label for="oem_equivalent">OEM equivalent <small>optional</small></label>
+    <input id="oem_equivalent" name="oem_equivalent" maxlength="200" placeholder="e.g. Brother TN-450" value={values.oem_equivalent} autocomplete="off">
+  </div>
+  <div class="field-row">
+    <div class="field">
+      <label for="color">Color</label>
+      <select id="color" name="color">
+        <option value="" selected={!values.color}>None</option>
+        {COLORS.map((c) => <option value={c} selected={values.color === c}>{cap(c)}</option>)}
+      </select>
+      {errors.color && <span class="field-error">{errors.color}</span>}
+    </div>
+    <div class="field">
+      <label for="yield_pages">Page yield</label>
+      <input id="yield_pages" name="yield_pages" inputmode="numeric" value={values.yield_pages ?? ""} autocomplete="off">
+      {errors.yield_pages && <span class="field-error">{errors.yield_pages}</span>}
+    </div>
+  </div>
+</div>
+<label class="check"><input type="checkbox" name="active" value="1" checked={values.active}> Active (can be ordered)</label>

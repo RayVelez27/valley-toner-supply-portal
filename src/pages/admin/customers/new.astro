@@ -1,0 +1,85 @@
+---
+import Layout from "../../../components/Layout.astro";
+import Icon from "../../../components/Icon.astro";
+import CustomerFields from "../../../components/CustomerFields.astro";
+import { createLoginLink } from "../../../lib/auth";
+import { one, tx } from "../../../lib/db";
+import { sendLoginLink } from "../../../lib/email";
+import { EMAIL_RE, parseCustomerForm, type CustomerInput, type FieldErrors } from "../../../lib/customers";
+
+let values: CustomerInput = { company_name: "", billing_email: "", ship_to: {}, active: true };
+let errors: FieldErrors = {};
+let invite = { name: "", email: "", send: true };
+
+if (Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+  ({ values, errors } = parseCustomerForm(form));
+  invite = {
+    name: String(form.get("invite_name") ?? "").trim().slice(0, 120),
+    email: String(form.get("invite_email") ?? "").trim().toLowerCase().slice(0, 200),
+    send: form.get("send_link") !== null,
+  };
+  if (invite.email && !EMAIL_RE.test(invite.email)) errors.invite_email = "Enter a valid email address.";
+  else if (invite.email && (await one("select 1 from users where lower(email) = $1", [invite.email]))) {
+    errors.invite_email = "That email already has a login on another account.";
+  }
+
+  if (!Object.keys(errors).length) {
+    const { customer, user } = await tx(async (c) => {
+      const customer = (await c.query(
+        `insert into customers (company_name, billing_email, ship_to, active)
+         values ($1, nullif($2, ''), $3, $4) returning *`,
+        [values.company_name, values.billing_email, JSON.stringify(values.ship_to), values.active],
+      )).rows[0];
+      const user = invite.email
+        ? (await c.query("insert into users (customer_id, email, name) values ($1, $2, $3) returning *",
+            [customer.id, invite.email, invite.name])).rows[0]
+        : null;
+      return { customer, user };
+    });
+    if (user && invite.send) {
+      try {
+        await sendLoginLink(user.email, user.name, await createLoginLink(user.id));
+      } catch (err) {
+        console.error("Could not send sign-in link", err);
+      }
+    }
+    return Astro.redirect(`/admin/customers/${customer.id}?ok=customer_created`, 303);
+  }
+  Astro.response.status = 400;
+}
+---
+<Layout title="New customer" nav="customers">
+  <a class="back" href="/admin/customers"><Icon name="arrow-left" size={14} /> All customers</a>
+  <section class="page-head" style="margin-top:16px">
+    <div>
+      <p class="eyebrow">Admin</p>
+      <h1>New customer</h1>
+      <p class="lead">Add a business, then assign products and prices to it. You can invite their first user now or later.</p>
+    </div>
+  </section>
+
+  {Object.keys(errors).length > 0 && <div class="alert alert-error" role="alert"><Icon name="alert" /> Fix the highlighted fields and save again.</div>}
+
+  <form method="post" class="detail-grid">
+    <div class="panel">
+      <div class="panel-head"><h2>Company</h2></div>
+      <div class="panel-body form-grid">
+        <CustomerFields values={values} errors={errors} />
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><h2>First login <small class="muted">optional</small></h2></div>
+      <div class="panel-body form-grid">
+        <div class="field"><label for="invite_name">Name</label><input id="invite_name" name="invite_name" maxlength="120" value={invite.name} autocomplete="off"></div>
+        <div class="field">
+          <label for="invite_email">Email</label>
+          <input id="invite_email" name="invite_email" type="email" maxlength="200" value={invite.email} autocomplete="off">
+          {errors.invite_email && <span class="field-error">{errors.invite_email}</span>}
+        </div>
+        <label class="check"><input type="checkbox" name="send_link" value="1" checked={invite.send}> Email them a sign-in link now</label>
+        <button class="btn btn-dark" type="submit"><Icon name="plus" /> Create customer</button>
+      </div>
+    </div>
+  </form>
+</Layout>

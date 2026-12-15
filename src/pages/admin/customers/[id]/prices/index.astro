@@ -5,6 +5,7 @@ import Message from "../../../../../components/Message.astro";
 import { all, one, tx } from "../../../../../lib/db";
 import { niceDate, usd } from "../../../../../lib/format";
 import { fromCents, toCents } from "../../../../../lib/money";
+import { syncPendingProducts } from "../../../../../lib/stripe-catalog";
 
 const id = Number(Astro.params.id);
 const customer = Number.isSafeInteger(id) ? await one("select * from customers where id = $1", [id]) : null;
@@ -17,6 +18,13 @@ if (Astro.request.method === "POST") {
   const upserts: Array<{ product_id: number; unit_price: string }> = [];
   const clears: number[] = [];
   const bad: string[] = [];
+  // Every row on the page sends row_<id>; checked boxes send assigned_<id>.
+  const shown = new Set<number>();
+  const assigned = new Set<number>();
+  for (const [key] of form.entries()) {
+    if (key.startsWith("row_")) shown.add(Number(key.slice(4)));
+    if (key.startsWith("assigned_")) assigned.add(Number(key.slice(9)));
+  }
   for (const [key, raw] of form.entries()) {
     if (!key.startsWith("price_")) continue;
     const pid = Number(key.slice("price_".length));
@@ -35,7 +43,22 @@ if (Astro.request.method === "POST") {
   if (bad.length) {
     error = `These prices aren't valid numbers: ${bad.slice(0, 5).join(", ")}`;
   } else {
+    // A custom price implies the product is assigned.
+    for (const u of upserts) assigned.add(u.product_id);
+    const assign = [...shown].filter((pid) => Number.isSafeInteger(pid) && assigned.has(pid));
+    const unassign = [...shown].filter((pid) => Number.isSafeInteger(pid) && !assigned.has(pid));
     await tx(async (c) => {
+      if (assign.length) {
+        await c.query(
+          `insert into customer_products (customer_id, product_id, assigned_by)
+           select $1, p.id, $2 from products p where p.id = any($3::bigint[])
+           on conflict do nothing`,
+          [id, admin.id, assign],
+        );
+      }
+      if (unassign.length) {
+        await c.query("delete from customer_products where customer_id = $1 and product_id = any($2::bigint[])", [id, unassign]);
+      }
       if (clears.length) {
         await c.query("delete from customer_prices where customer_id = $1 and product_id = any($2::bigint[])", [id, clears]);
       }
@@ -52,6 +75,12 @@ if (Astro.request.method === "POST") {
         );
       }
     });
+    // Push the price changes to Stripe now (the background job catches anything left over).
+    try {
+      await syncPendingProducts(Date.now() + 8_000, 10);
+    } catch (err) {
+      console.error("Stripe sync after saving prices failed", err);
+    }
     const showAll = form.get("show") === "all";
     return Astro.redirect(`/admin/customers/${id}/prices?ok=prices_saved${showAll ? "&show=all" : ""}`, 303);
   }
@@ -61,37 +90,43 @@ if (Astro.request.method === "POST") {
 const showAll = Astro.url.searchParams.get("show") === "all";
 const rows = error ? [] : await all(
   `select p.id, p.sku, p.name, p.list_price, p.active, cp.unit_price as contract_price,
+     (a.customer_id is not null) as assigned,
      (select ph.unit_price from purchase_history ph where ph.customer_id = $1 and ph.product_id = p.id
       order by ph.txn_date desc, ph.id desc limit 1) as last_paid,
      (select max(ph.txn_date) from purchase_history ph where ph.customer_id = $1 and ph.product_id = p.id) as last_date
    from products p
    left join customer_prices cp on cp.product_id = p.id and cp.customer_id = $1
+   left join customer_products a on a.product_id = p.id and a.customer_id = $1
    where p.active
-   ${showAll ? "" : "and (cp.product_id is not null or exists (select 1 from purchase_history ph where ph.customer_id = $1 and ph.product_id = p.id))"}
+   ${showAll ? "" : `and (cp.product_id is not null or a.product_id is not null
+     or exists (select 1 from customer_purchases ph where ph.customer_id = $1 and ph.product_id = p.id))`}
    order by p.name`,
   [id],
 );
 const two = (v: string) => fromCents(toCents(v));
+const hasInvoices = Boolean(await one("select 1 from purchase_history where customer_id = $1 limit 1", [id]));
 ---
 {error ? (
   <Message title="Something went wrong" body={error} />
 ) : (
-<Layout title={`Prices: ${customer.company_name}`} nav="customers">
+<Layout title={`Products: ${customer.company_name}`} nav="customers">
   <a class="back" href={`/admin/customers/${customer.id}`}><Icon name="arrow-left" size={14} /> {customer.company_name}</a>
   <section class="page-head" style="margin-top:16px">
     <div>
-      <p class="eyebrow">Account pricing</p>
+      <p class="eyebrow">Products &amp; pricing</p>
       <h1>{customer.company_name}</h1>
-      <p class="lead">Leave a price blank to use the list price. Customers only see items they've bought before or that have a price here.</p>
+      <p class="lead">Tick the products this customer can order. Leave a price blank to charge the list price. A product with its own price stays assigned, so to stop offering it, untick it and clear the price. Prices are copied to Stripe.</p>
     </div>
-    <form method="post" action={`/admin/customers/${customer.id}/prices/seed`}>
-      <button class="btn btn-light" type="submit" title="Fill blank prices with the price on each item's most recent invoice"><Icon name="refresh" /> Fill from last invoice</button>
-    </form>
+    {hasInvoices && (
+      <form method="post" action={`/admin/customers/${customer.id}/prices/seed`}>
+        <button class="btn btn-light" type="submit" title="Fill blank prices with the price on each item's most recent invoice"><Icon name="refresh" /> Fill from last invoice</button>
+      </form>
+    )}
   </section>
 
   <div class="toolbar">
     <nav class="chips" aria-label="Which products">
-      <a class="chip" href="?" aria-current={!showAll ? "true" : undefined}>Bought or priced</a>
+      <a class="chip" href="?" aria-current={!showAll ? "true" : undefined}>Assigned or bought</a>
       <a class="chip" href="?show=all" aria-current={showAll ? "true" : undefined}>All products</a>
     </nav>
     <label class="search">
@@ -106,11 +141,13 @@ const two = (v: string) => fromCents(toCents(v));
       <input type="hidden" name="show" value={showAll ? "all" : ""}>
       <div class="panel"><div class="table-wrap">
         <table class="data">
-          <thead><tr><th>Product</th><th>SKU</th><th>Last bought</th><th class="num">Last paid</th><th class="num">List price</th><th class="num">Customer price</th></tr></thead>
+          <thead><tr><th>Assigned</th><th>Product</th><th>SKU</th><th>Last bought</th><th class="num">Last paid</th><th class="num">List price</th><th class="num">Customer price</th></tr></thead>
           <tbody>
             {rows.map((r) => (
               <tr data-search={`${r.name} ${r.sku}`.toLowerCase()}>
-                <td>{r.name}</td>
+                <td><input type="hidden" name={`row_${r.id}`} value="1">
+                  <label class="check"><input type="checkbox" name={`assigned_${r.id}`} value="1" checked={r.assigned || r.contract_price !== null} aria-label={`${r.name} assigned`}></label></td>
+                <td><a href={`/admin/products/${r.id}`}>{r.name}</a></td>
                 <td class="muted">{r.sku || "-"}</td>
                 <td class="muted">{niceDate(r.last_date)}</td>
                 <td class="num">{usd(r.last_paid)}</td>
@@ -127,7 +164,7 @@ const two = (v: string) => fromCents(toCents(v));
       </div>
     </form>
   ) : (
-    <div class="empty"><Icon name="tag" size={32} /><strong>No purchase history yet</strong><p>Show <a href="?show=all">all products</a> to set prices for this customer.</p></div>
+    <div class="empty"><Icon name="tag" size={32} /><strong>No products assigned yet</strong><p>Show <a href="?show=all">all products</a> and tick the ones this customer can order.</p></div>
   )}
 </Layout>
 )}

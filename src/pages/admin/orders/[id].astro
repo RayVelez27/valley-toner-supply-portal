@@ -6,11 +6,13 @@ import StatusPill from "../../../components/StatusPill.astro";
 import SyncPill from "../../../components/SyncPill.astro";
 import { getOrder } from "../../../lib/orders";
 import { niceDate } from "../../../lib/format";
+import { settings } from "../../../lib/config";
 
 const order = await getOrder(Number(Astro.params.id));
 if (!order) return Astro.rewrite("/404");
 const a = order.ship_to ?? {};
-const canRetry = ["paid", "fulfilled"].includes(order.status) && ["failed", "pending"].includes(order.qbo_sync_status);
+const qbo = settings.qboEnabled;
+const canRetry = qbo && ["paid", "fulfilled"].includes(order.status) && ["failed", "pending"].includes(order.qbo_sync_status);
 ---
 <Layout title={`Order ${order.number}`} nav="orders">
   <a class="back" href="/admin/orders"><Icon name="arrow-left" size={14} /> All orders</a>
@@ -30,7 +32,7 @@ const canRetry = ["paid", "fulfilled"].includes(order.status) && ["failed", "pen
     </div>
   </section>
 
-  {order.qbo_sync_status === "failed" && (
+  {qbo && order.qbo_sync_status === "failed" && (
     <div class="alert alert-error" role="alert"><Icon name="alert" /> This order is paid but isn't in QuickBooks yet. Last error: {order.qbo_sync_error}</div>
   )}
 
@@ -44,14 +46,14 @@ const canRetry = ["paid", "fulfilled"].includes(order.status) && ["failed", "pen
       <div class="panel-body">
         <dl class="kv">
           <div><dt>Status</dt><dd><StatusPill status={order.status} /></dd></div>
-          <div><dt>QuickBooks</dt><dd><SyncPill status={order.qbo_sync_status} attempts={order.qbo_sync_attempts} />{order.qbo_txn_id && <Fragment><br><small class="muted">SalesReceipt #{order.qbo_txn_id} &middot; DocNumber {order.number}</small></Fragment>}</dd></div>
+          {qbo && <div><dt>QuickBooks</dt><dd><SyncPill status={order.qbo_sync_status} attempts={order.qbo_sync_attempts} />{order.qbo_txn_id && <Fragment><br><small class="muted">SalesReceipt #{order.qbo_txn_id} &middot; DocNumber {order.number}</small></Fragment>}</dd></div>}
           {order.paid_at && <div><dt>Paid</dt><dd>{niceDate(order.paid_at)}</dd></div>}
           {order.stripe_payment_intent && <div><dt>Stripe payment</dt><dd><a href={`https://dashboard.stripe.com/payments/${order.stripe_payment_intent}`} target="_blank" rel="noopener">{order.stripe_payment_intent}</a></dd></div>}
           {order.po_number && <div><dt>PO number</dt><dd>{order.po_number}</dd></div>}
           {order.notes && <div><dt>Delivery notes</dt><dd>{order.notes}</dd></div>}
           <div><dt>Ship to</dt><dd>{order.company_name}<br>
             {a.line1 && <Fragment>{a.line1}<br></Fragment>}{a.line2 && <Fragment>{a.line2}<br></Fragment>}
-            {a.city ? `${a.city}, ${a.state ?? ""} ${a.postal_code ?? ""}` : <span class="muted">No address in QuickBooks</span>}</dd></div>
+            {a.city ? `${a.city}, ${a.state ?? ""} ${a.postal_code ?? ""}` : <span class="muted">No address on file</span>}</dd></div>
           <div><dt>Customer</dt><dd><a href={`/admin/customers/${order.customer_id}`}>View account</a></dd></div>
         </dl>
       </div>

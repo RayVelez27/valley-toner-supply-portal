@@ -1,0 +1,47 @@
+---
+import Layout from "../../../components/Layout.astro";
+import Icon from "../../../components/Icon.astro";
+import ProductFields from "../../../components/ProductFields.astro";
+import { createProduct, parseProductForm, skuTaken, type FieldErrors, type ProductInput } from "../../../lib/products";
+import { syncProductSoon } from "../../../lib/stripe-catalog";
+
+const admin = Astro.locals.user!;
+let values: ProductInput = {
+  name: "", sku: "", description: "", list_price: "", oem_equivalent: "", color: null, yield_pages: null, active: true,
+};
+let errors: FieldErrors = {};
+
+if (Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+  ({ values, errors } = parseProductForm(form));
+  if (!errors.sku && values.active && (await skuTaken(values.sku))) errors.sku = "Another active product already uses this SKU.";
+  if (!Object.keys(errors).length) {
+    const id = await createProduct(values, admin.id);
+    await syncProductSoon(id);
+    return Astro.redirect(`/admin/products/${id}?ok=product_created`, 303);
+  }
+  Astro.response.status = 400;
+}
+---
+<Layout title="New product" nav="products">
+  <a class="back" href="/admin/products"><Icon name="arrow-left" size={14} /> All products</a>
+  <section class="page-head" style="margin-top:16px">
+    <div>
+      <p class="eyebrow">Admin</p>
+      <h1>New product</h1>
+      <p class="lead">Saving creates the product in Stripe too. Next you'll choose which customers can order it, and at what price.</p>
+    </div>
+  </section>
+
+  {Object.keys(errors).length > 0 && <div class="alert alert-error" role="alert"><Icon name="alert" /> Fix the highlighted fields and save again.</div>}
+
+  <form method="post" class="panel" style="max-width:760px">
+    <div class="panel-body form-grid">
+      <ProductFields values={values} errors={errors} />
+      <div class="actions">
+        <button class="btn btn-dark" type="submit"><Icon name="plus" /> Create product</button>
+        <a class="btn btn-light" href="/admin/products">Cancel</a>
+      </div>
+    </div>
+  </form>
+</Layout>

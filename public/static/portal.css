@@ -279,3 +279,17 @@ dialog.drawer[open] { display: flex; flex-direction: column; animation: slide-in
 .test-login .eyebrow { margin: 0 0 4px; }
 .test-login .btn .muted { font-weight: 400; font-size: 12px; }
 .test-login .help { margin-top: 4px; padding-top: 0; border-top: 0; }
+
+/* QuickBooks "coming soon" + product admin */
+.nav a.nav-soon { color: oklch(.7 .01 260); }
+.soon-badge { margin-left: 4px; padding: 1px 6px; border-radius: 999px; background: color-mix(in oklab, var(--vts-yellow) 85%, transparent); color: var(--vts-ink); font-size: 10px; font-weight: 800; letter-spacing: .02em; vertical-align: 1px; }
+.plain-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; font-size: 14px; }
+.plain-list .icon { color: var(--vts-success); margin-right: 6px; }
+.form-grid { display: grid; gap: 16px; }
+.field-error { color: oklch(.48 .19 20); font-size: 12px; font-weight: 700; }
+.history { margin: 0; padding: 0; list-style: none; font-size: 13px; }
+.history li { padding: 12px 20px; border-bottom: 1px solid var(--vts-line); }
+.history li:last-child { border-bottom: 0; }
+.history small { display: block; color: var(--vts-copy); font-size: 12px; }
+.inline-form { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
+@media (max-width: 640px) { .field-row { grid-template-columns: 1fr; } }

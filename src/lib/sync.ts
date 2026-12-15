@@ -1,5 +1,6 @@
 /**
- * Background work: push paid orders to QuickBooks and pull QuickBooks changes.
+ * Background work: housekeeping, keeping Stripe's product catalog in step with the portal,
+ * and (only when QuickBooks is switched on) pushing paid orders to QuickBooks and pulling changes.
  *
  * On Netlify this runs from the scheduled function (netlify/functions/qbo-sync.mts) every
  * 10 minutes, from the Stripe webhook right after a payment, and from the admin buttons.
@@ -12,6 +13,7 @@ import { sendAdminAlert, sendOrderEmails } from "./email";
 import { LockBusy, pruneRateHits, withLock } from "./limits";
 import { getOrder } from "./orders";
 import { ERROR_KEY, QBONotConnected, isConnected, pullChanges, pushOrder } from "./qbo";
+import { syncPendingProducts } from "./stripe-catalog";
 
 const MAX_ATTEMPTS = 5;
 export const SYNC_LOCK = "qbo-sync";
@@ -75,7 +77,7 @@ export async function afterPayment(orderId: number): Promise<void> {
   } catch (err) {
     console.error(`Order emails failed for order ${orderId}`, err);
   }
-  if (await isConnected()) await pushOne(orderId);
+  if (settings.qboEnabled && (await isConnected())) await pushOne(orderId);
 }
 
 /** One sync cycle, stopping new work once the deadline (epoch ms) is near. */
@@ -94,7 +96,15 @@ export async function runCycle(deadline: number): Promise<void> {
   await pruneRateHits();
   await exec("delete from login_tokens where expires_at < now() - interval '1 day'");
 
-  if (!(await isConnected())) return;
+  // Stripe product catalog: create, update and retry anything the portal changed.
+  try {
+    await syncPendingProducts(deadline - 6_000);
+  } catch (err) {
+    console.error("Stripe product sync failed", err);
+  }
+
+  // QuickBooks is "coming soon": nothing below runs until it's switched on and connected.
+  if (!settings.qboEnabled || timeLeft() < 4_000 || !(await isConnected())) return;
   const pending = await all(
     "select id from orders where qbo_sync_status = 'pending' and qbo_next_attempt_at <= now() order by id limit 25",
   );

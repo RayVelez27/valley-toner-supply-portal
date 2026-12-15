@@ -1,0 +1,92 @@
+---
+import Layout from "../../../components/Layout.astro";
+import Icon from "../../../components/Icon.astro";
+import StripePill from "../../../components/StripePill.astro";
+import { all, one } from "../../../lib/db";
+import { usd } from "../../../lib/format";
+import { settings } from "../../../lib/config";
+
+const q = (Astro.url.searchParams.get("q") ?? "").trim();
+const show = Astro.url.searchParams.get("show") ?? "active";
+const where: string[] = ["(p.name ilike $1 or p.sku ilike $1 or p.oem_equivalent ilike $1)"];
+if (show === "active") where.push("p.active");
+else if (show === "archived") where.push("not p.active");
+else if (show === "attention") where.push("p.stripe_sync_status = 'failed'");
+
+const rows = await all(
+  `select p.*,
+     (select count(*) from (
+        select customer_id from customer_products where product_id = p.id
+        union select customer_id from customer_prices where product_id = p.id) a) as customer_count
+   from products p
+   where ${where.join(" and ")}
+   order by p.active desc, p.name
+   limit 500`,
+  [`%${q}%`],
+);
+const counts = (await one(
+  "select count(*) filter (where active) as active, count(*) filter (where not active) as archived, " +
+    "count(*) filter (where stripe_sync_status = 'failed') as failed from products",
+))!;
+const chips: Array<[string, string, number]> = [
+  ["active", "Active", counts.active], ["archived", "Archived", counts.archived], ["attention", "Stripe failed", counts.failed], ["all", "All", 0],
+];
+---
+<Layout title="Products" nav="products">
+  <section class="page-head">
+    <div>
+      <p class="eyebrow">Admin</p>
+      <h1>Products</h1>
+      <p class="lead">Create products, set their list price, and choose which customers can order them. Every change is copied to Stripe automatically.</p>
+    </div>
+    <a class="btn btn-dark" href="/admin/products/new"><Icon name="plus" /> New product</a>
+  </section>
+
+  {!settings.stripeConfigured && (
+    <div class="alert alert-warn"><Icon name="alert" /> STRIPE_SECRET_KEY isn't set, so products are saved here but not copied to Stripe yet.</div>
+  )}
+
+  <div class="toolbar">
+    <nav class="chips" aria-label="Filter products">
+      {chips.map(([key, label, n]) => (
+        <a class="chip" href={`?show=${key}${q ? `&q=${encodeURIComponent(q)}` : ""}`} aria-current={show === key ? "true" : undefined}>{label}
+          {key === "attention" && n > 0 && <span class="n">{n}</span>}
+        </a>
+      ))}
+    </nav>
+    <form class="search" method="get">
+      <input type="hidden" name="show" value={show}>
+      <Icon name="search" />
+      <span class="sr-only">Search products</span>
+      <input type="search" name="q" value={q} placeholder="Name, SKU or OEM number">
+    </form>
+  </div>
+
+  {rows.length ? (
+    <div class="panel"><div class="table-wrap">
+      <table class="data">
+        <thead><tr><th>Product</th><th>SKU</th><th class="num">List price</th><th class="num">Customers</th><th>Stripe</th></tr></thead>
+        <tbody>
+          {rows.map((p) => (
+            <tr>
+              <td>
+                <a class="row-link" href={`/admin/products/${p.id}`}>{p.name}</a>
+                {!p.active && <Fragment> <span class="pill pill-grey">Archived</span></Fragment>}
+                {p.oem_equivalent && <Fragment><br><small class="muted">{p.oem_equivalent}</small></Fragment>}
+              </td>
+              <td class="muted">{p.sku || "-"}</td>
+              <td class="num">{usd(p.list_price)}</td>
+              <td class="num">{p.customer_count}</td>
+              <td><StripePill status={p.stripe_sync_status} error={p.stripe_sync_error} active={p.active} hasStripeId={Boolean(p.stripe_product_id)} /></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div></div>
+  ) : (
+    <div class="empty"><Icon name="package" size={32} />
+      <strong>{q || show !== "active" ? "No products match" : "No products yet"}</strong>
+      <p><a href="/admin/products/new">Create your first product</a>, then assign it to customers.</p>
+    </div>
+  )}
+</Layout>

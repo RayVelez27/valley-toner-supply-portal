@@ -1,0 +1,29 @@
+---
+import Layout from "../../components/Layout.astro";
+import Icon from "../../components/Icon.astro";
+---
+<Layout title="QuickBooks" nav="qbo">
+  <section class="page-head">
+    <div>
+      <p class="eyebrow">Admin &middot; <span class="pill pill-yellow">Coming soon</span></p>
+      <h1>QuickBooks</h1>
+      <p class="lead">QuickBooks sync is coming soon. Until then the portal runs on its own: you add customers and products here, they're kept in step with Stripe, and orders are paid and fulfilled as normal.</p>
+    </div>
+  </section>
+
+  <div class="panel">
+    <div class="panel-head"><h2>When QuickBooks is switched on</h2></div>
+    <div class="panel-body">
+      <ul class="plain-list">
+        <li><Icon name="check" size={14} /> Paid portal orders are recorded in QuickBooks as Sales Receipts.</li>
+        <li><Icon name="check" size={14} /> Customers, products and past invoices can be imported.</li>
+        <li><Icon name="check" size={14} /> Customers and products you add in the portal now can be linked to QuickBooks then. Nothing has to be redone.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="actions" style="margin-top:24px">
+    <a class="btn btn-dark" href="/admin/products"><Icon name="package" /> Manage products</a>
+    <a class="btn btn-light" href="/admin/customers"><Icon name="building" /> Manage customers</a>
+  </div>
+</Layout>

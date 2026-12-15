@@ -3,6 +3,7 @@
  *  - blocks cross-site form posts (CSRF), except Stripe's webhook
  *  - loads the signed-in user from the session cookie
  *  - gates the customer and admin areas
+ *  - keeps QuickBooks routes closed while QuickBooks is "coming soon"
  *  - adds security headers
  */
 
@@ -41,6 +42,11 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
     if (!user) return ctx.redirect(`/login?next=${encodeURIComponent(path + url.search)}`, 303);
     if (adminArea && user.role !== "admin") return ctx.rewrite("/forbidden");
     if (customerArea && user.role === "admin") return ctx.redirect("/admin", 303);
+  }
+
+  // QuickBooks is "coming soon": its actions and OAuth routes all lead to the placeholder page.
+  if (!settings.qboEnabled && (path.startsWith("/admin/qbo/") || path.startsWith("/qbo/"))) {
+    return ctx.redirect("/admin/qbo", 303);
   }
 
   const response = await next();
